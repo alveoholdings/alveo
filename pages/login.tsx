@@ -548,7 +548,7 @@ const Login: NextPage = () => {
               {mode === "login" && (
                 <>
                   <p className="mb-1 sm:mb-2 font-bold text-xl sm:text-3xl text-zinc-700 dark:text-white">
-                    👋 Welcome to Firefli
+                    👋 Welcome to Alveo
                   </p>
                   <p className="mb-3 sm:mb-6 text-md text-zinc-600 dark:text-zinc-300">
                     Login to your account to continue
