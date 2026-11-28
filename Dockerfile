@@ -13,10 +13,8 @@ WORKDIR /usr/src/app
 COPY package.json pnpm-lock.yaml ./
 # Copy Prisma schema
 COPY prisma ./prisma/
-ENV PNPM_CONFIG_UNSAFE_PERM=true
-ENV npm_config_unsafe_perm=true
-# Install dependencies
-RUN pnpm install --no-frozen-lockfile
+
+RUN pnpm install --no-frozen-lockfile --dangerously-allow-all-builds
 
 # Generate Prisma client for the specific platform
 RUN pnpm exec prisma generate
