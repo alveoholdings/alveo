@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRecoilState } from "recoil";
 import { themeState } from "@/state/theme";
-import { IconArrowLeft } from "@tabler/icons-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const sections = [
 	{
@@ -170,7 +170,7 @@ const Terms: NextPage = () => {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [theme] = useRecoilState(themeState);
 	const [mounted, setMounted] = useState(false);
-	const isDarkModeRef = useRef(true);
+	const isDarkModeRef = useRef(false);
 
 	useEffect(() => {
 		setMounted(true);
@@ -178,7 +178,8 @@ const Terms: NextPage = () => {
 
 	useEffect(() => {
 		if (!mounted) return;
-		isDarkModeRef.current = theme !== "light";
+		const isDark = theme === "dark";
+		isDarkModeRef.current = isDark;
 	}, [mounted, theme]);
 
 	useEffect(() => {
@@ -190,23 +191,19 @@ const Terms: NextPage = () => {
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 
+		let width = window.innerWidth;
+		let height = window.innerHeight;
 		let animationId: number;
 		let time = 0;
 
-		const resize = () => {
-			canvas.width = window.innerWidth;
-			canvas.height = window.innerHeight;
-		};
-
-		resize();
+		canvas.width = width;
+		canvas.height = height;
 
 		const animate = () => {
-			const width = window.innerWidth;
-			const height = window.innerHeight;
-			if (canvas.width !== width || canvas.height !== height) {
-				canvas.width = width;
-				canvas.height = height;
-			}
+			width = window.innerWidth;
+			height = window.innerHeight;
+			canvas.width = width;
+			canvas.height = height;
 
 			time += 0.005;
 			const dark = isDarkModeRef.current;
@@ -226,7 +223,6 @@ const Terms: NextPage = () => {
 				ctx.fillStyle = bgGrad;
 			}
 			ctx.fillRect(0, 0, width, height);
-
 			const waveCount = 4;
 			for (let w = 0; w < waveCount; w++) {
 				ctx.beginPath();
@@ -239,16 +235,13 @@ const Terms: NextPage = () => {
 				ctx.moveTo(0, height);
 
 				for (let x = 0; x <= width; x += 5) {
-					const y =
-						yBase +
+					const y = yBase +
 						Math.sin(x * frequency + time + waveOffset) * amplitude +
 						Math.sin(x * frequency * 2 + time * 1.5 + waveOffset) * (amplitude * 0.5);
 					ctx.lineTo(x, y);
 				}
-
 				ctx.lineTo(width, height);
 				ctx.closePath();
-
 				const waveGrad = ctx.createLinearGradient(0, yBase - amplitude, width, yBase + amplitude);
 				const alpha = 0.15 - w * 0.03;
 
@@ -261,15 +254,19 @@ const Terms: NextPage = () => {
 					waveGrad.addColorStop(0.5, `rgba(168, 85, 247, ${alpha + 0.1})`);
 					waveGrad.addColorStop(1, `rgba(99, 102, 241, ${alpha + 0.1})`);
 				}
-
 				ctx.fillStyle = waveGrad;
 				ctx.fill();
 			}
 
 			animationId = requestAnimationFrame(animate);
 		};
-
 		animate();
+
+		const resize = () => {
+			canvas.width = window.innerWidth;
+			canvas.height = window.innerHeight;
+		};
+
 		window.addEventListener("resize", resize);
 
 		return () => {
@@ -279,62 +276,53 @@ const Terms: NextPage = () => {
 	}, [mounted]);
 
 	return (
-		<div
-			className="relative min-h-screen overflow-hidden"
-			style={{ fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
-		>
+		<div className="relative min-h-screen overflow-hidden">
 			<canvas
 				ref={canvasRef}
-				className="fixed inset-0 w-full h-full pointer-events-none"
+				className="absolute inset-0 w-full h-full"
 				style={{ zIndex: 0 }}
 			/>
-
-			<div className="relative z-10 min-h-screen flex items-center justify-center px-4 py-6 sm:px-8">
-				<div className="max-w-5xl w-full max-h-[88vh] flex flex-col rounded-2xl bg-zinc-950/90 border border-white/15 shadow-2xl backdrop-blur-md p-6 sm:p-8 text-white">
-					<div className="mb-5 shrink-0">
-						<p className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-							Alveo Management Panel
-						</p>
-						<h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-							Terms of Service
-						</h1>
+			<div className="flex items-center justify-center min-h-screen px-4 py-6 relative" style={{ zIndex: 1 }}>
+				<div className="bg-white/90 dark:bg-zinc-800/80 backdrop-blur-md max-w-5xl w-full max-h-[86vh] flex flex-col rounded-3xl p-8 shadow-lg relative">
+					<div className="absolute top-4 right-4">
+						<ThemeToggle />
 					</div>
 
-					<div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto rounded-xl border border-white/15 pr-1">
-						<table className="w-full text-left border-collapse text-sm sm:text-base text-white">
-							<thead className="sticky top-0 z-10 bg-zinc-900">
-								<tr className="border-b border-white/15">
-									<th className="py-3.5 px-4 font-bold text-white w-1/3">
-										Section
-									</th>
-									<th className="py-3.5 px-4 font-bold text-white">
-										Terms
-									</th>
+					<div className="mb-5 pr-12 shrink-0">
+						<h1 className="font-bold text-2xl text-white">Terms of Service</h1>
+					</div>
+
+					<div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto rounded-xl border border-zinc-700/70">
+						<table className="w-full text-left border-collapse text-white">
+							<thead className="sticky top-0 z-10 bg-zinc-900/95">
+								<tr className="border-b border-zinc-700/70">
+									<th className="py-3 px-4 font-bold text-white w-1/3">Section</th>
+									<th className="py-3 px-4 font-bold text-white">Terms</th>
 								</tr>
 							</thead>
-							<tbody className="divide-y divide-white/10">
+							<tbody className="divide-y divide-zinc-700/50">
 								{sections.map((item) => (
 									<tr key={item.section}>
 										<td className="py-4 px-4 align-top">
-											<h2 className="text-xl sm:text-2xl font-extrabold text-white leading-snug tracking-tight">
+											<h2 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
 												{item.section}
 											</h2>
 										</td>
-										<td className="py-4 px-4 text-zinc-100 leading-relaxed align-top space-y-2.5">
+										<td className="py-4 px-4 text-white leading-relaxed align-top space-y-2.5 text-sm sm:text-base">
 											{item.paragraphs.map((p, idx) => (
-												<p key={idx} className="text-zinc-100">
+												<p key={idx} className="text-white">
 													{p}
 												</p>
 											))}
 											{item.bullets.length > 0 && (
-												<ul className="list-disc list-inside space-y-1 text-zinc-100 pl-1">
+												<ul className="list-disc list-inside space-y-1 text-white pl-1">
 													{item.bullets.map((b, idx) => (
 														<li key={idx}>{b}</li>
 													))}
 												</ul>
 											)}
 											{item.footerParagraphs?.map((fp, idx) => (
-												<p key={idx} className="text-zinc-100">
+												<p key={idx} className="text-white">
 													{fp}
 												</p>
 											))}
@@ -345,13 +333,12 @@ const Terms: NextPage = () => {
 						</table>
 					</div>
 
-					<div className="mt-5 pt-2 shrink-0 flex items-center justify-between">
+					<div className="mt-5 pt-2 shrink-0 flex justify-end">
 						<Link
 							href="/login"
-							className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-sm px-4 py-2.5 transition"
+							className="py-2 px-5 text-sm rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white font-semibold transition"
 						>
-							<IconArrowLeft size={16} />
-							<span>Back to Login</span>
+							Back
 						</Link>
 					</div>
 				</div>
