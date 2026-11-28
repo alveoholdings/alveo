@@ -44,4 +44,6 @@ USER firefli
 EXPOSE 3000
 
 # Start the app
-CMD ["pnpm", "run", "start"]
+ENV NODE_OPTIONS="--max-old-space-size=350"
+ENV COREPACK_ENABLE_STRICT=0
+CMD ["./node_modules/.bin/next", "start"]
