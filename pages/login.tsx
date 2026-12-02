@@ -14,7 +14,6 @@ import { Dialog } from "@headlessui/react";
 import { IconX } from "@tabler/icons-react";
 import { OAuthAvailable } from "@/hooks/useOAuth";
 import toast from "react-hot-toast";
-
 type LoginForm = { username: string; password: string };
 type SignupForm = {
   username: string;
@@ -851,26 +850,9 @@ const Login: NextPage = () => {
                                 </div>
                               </div>
 
-                              <div className="mt-4">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    (window.location.href =
-                                      "/api/auth/roblox/start")
-                                  }
-                                  disabled={loading}
-                                  className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                                >
-                                  <img
-                                    src="/roblox.svg"
-                                    alt="Roblox"
-                                    className="mr-2 h-5 w-5"
-                                  />
-                                  Sign up with Roblox
-                                </button>
-                              </div>
-                            </>
+</>
                           )}
+                          
 
                           <div className="mt-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
                             <strong>Don't share your password.</strong>
@@ -933,6 +915,14 @@ const Login: NextPage = () => {
           </div>
         </div>
 
+        <div className="fixed bottom-4 left-4 z-40">
+          <Link
+            href="/terms"
+            className="inline-flex items-center rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition"
+          >
+            Terms of Service
+          </Link>
+        </div>
       </div>
     </div>
   );
