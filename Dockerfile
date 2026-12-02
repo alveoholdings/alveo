@@ -46,4 +46,4 @@ EXPOSE 3000
 # Start the app
 ENV NODE_OPTIONS="--max-old-space-size=350"
 ENV COREPACK_ENABLE_STRICT=0
-CMD ["./node_modules/.bin/next", "start"]
+CMD ["sh", "-c", "pnpm exec prisma db push --accept-data-loss && ./node_modules/.bin/next start"]
