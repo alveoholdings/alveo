@@ -1,3 +1,9 @@
+import type { NextPage } from "next";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRecoilState } from "recoil";
+import { themeState } from "@/state/theme";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const sections = [
   {
@@ -182,3 +188,189 @@ const sections = [
     bullets: [],
   },
 ];
+
+const Privacy: NextPage = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [theme] = useRecoilState(themeState);
+  const [mounted, setMounted] = useState(false);
+  const isDarkModeRef = useRef(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const isDark = theme === "dark";
+    isDarkModeRef.current = isDark;
+  }, [mounted, theme]);
+
+  useEffect(() => {
+    if (!mounted) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let animationId: number;
+    let time = 0;
+
+    canvas.width = width;
+    canvas.height = height;
+
+    const animate = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+
+      time += 0.005;
+      const dark = isDarkModeRef.current;
+
+      if (dark) {
+        const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+        bgGrad.addColorStop(0, "#0a0a0f");
+        bgGrad.addColorStop(0.3, "#1a1a2e");
+        bgGrad.addColorStop(0.6, "#16213e");
+        bgGrad.addColorStop(1, "#0f0f1a");
+        ctx.fillStyle = bgGrad;
+      } else {
+        const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+        bgGrad.addColorStop(0, "#a8edea");
+        bgGrad.addColorStop(0.5, "#fed6e3");
+        bgGrad.addColorStop(1, "#d299c2");
+        ctx.fillStyle = bgGrad;
+      }
+      ctx.fillRect(0, 0, width, height);
+
+      const waveCount = 4;
+      for (let w = 0; w < waveCount; w++) {
+        ctx.beginPath();
+
+        const waveOffset = w * 0.5;
+        const amplitude = 30 + w * 15;
+        const frequency = 0.003 + w * 0.001;
+        const yBase = height * (0.5 + w * 0.12);
+
+        ctx.moveTo(0, height);
+
+        for (let x = 0; x <= width; x += 5) {
+          const y =
+            yBase +
+            Math.sin(x * frequency + time + waveOffset) * amplitude +
+            Math.sin(x * frequency * 2 + time * 1.5 + waveOffset) * (amplitude * 0.5);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+
+        const waveGrad = ctx.createLinearGradient(0, yBase - amplitude, width, yBase + amplitude);
+        const alpha = 0.15 - w * 0.03;
+
+        if (dark) {
+          waveGrad.addColorStop(0, `rgba(99, 102, 241, ${alpha})`);
+          waveGrad.addColorStop(0.5, `rgba(139, 92, 246, ${alpha})`);
+          waveGrad.addColorStop(1, `rgba(59, 130, 246, ${alpha})`);
+        } else {
+          waveGrad.addColorStop(0, `rgba(244, 114, 182, ${alpha + 0.1})`);
+          waveGrad.addColorStop(0.5, `rgba(168, 85, 247, ${alpha + 0.1})`);
+          waveGrad.addColorStop(1, `rgba(99, 102, 241, ${alpha + 0.1})`);
+        }
+        ctx.fillStyle = waveGrad;
+        ctx.fill();
+      }
+
+      animationId = requestAnimationFrame(animate);
+    };
+    animate();
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+
+    window.addEventListener("resize", resize);
+
+    return () => {
+      window.removeEventListener("resize", resize);
+      cancelAnimationFrame(animationId);
+    };
+  }, [mounted]);
+
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 w-full h-full"
+        style={{ zIndex: 0 }}
+      />
+      <div className="flex items-center justify-center min-h-screen px-4 py-6 relative" style={{ zIndex: 1 }}>
+        <div className="bg-white/90 dark:bg-zinc-800/80 backdrop-blur-md max-w-5xl w-full max-h-[86vh] flex flex-col rounded-3xl p-8 shadow-lg relative">
+          <div className="absolute top-4 right-4">
+            <ThemeToggle />
+          </div>
+
+          <div className="mb-5 pr-12 shrink-0">
+            <h1 className="font-bold text-2xl text-white">Privacy Policy</h1>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto rounded-xl border border-zinc-700/70">
+            <table className="w-full text-left border-collapse text-white">
+              <thead className="sticky top-0 z-10 bg-zinc-900/95">
+                <tr className="border-b border-zinc-700/70">
+                  <th className="py-3 px-4 font-bold text-white w-1/3">Section</th>
+                  <th className="py-3 px-4 font-bold text-white">Policy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-700/50">
+                {sections.map((item) => (
+                  <tr key={item.section}>
+                    <td className="py-4 px-4 align-top">
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
+                        {item.section}
+                      </h2>
+                    </td>
+                    <td className="py-4 px-4 text-white leading-relaxed align-top space-y-2.5 text-sm sm:text-base">
+                      {item.paragraphs.map((p, idx) => (
+                        <p key={idx} className="text-white">
+                          {p}
+                        </p>
+                      ))}
+                      {item.bullets.length > 0 && (
+                        <ul className="list-disc list-inside space-y-1 text-white pl-1">
+                          {item.bullets.map((b, idx) => (
+                            <li key={idx}>{b}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {item.footerParagraphs?.map((fp, idx) => (
+                        <p key={idx} className="text-white">
+                          {fp}
+                        </p>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-5 pt-2 shrink-0 flex justify-end">
+            <Link
+              href="/login"
+              className="py-2 px-5 text-sm rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white font-semibold transition"
+            >
+              Back
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Privacy;
