@@ -372,5 +372,7 @@ const Privacy: NextPage = () => {
     </div>
   );
 };
-
+export const getServerSideProps = async () => {
+  return { props: {} };
+};
 export default Privacy;
