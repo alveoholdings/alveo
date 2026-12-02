@@ -33,7 +33,7 @@ ENV DATABASE_URL=$DATABASE_URL
 ENV NEXTAUTH_URL=$NEXTAUTH_URL
 
 # Build the app within memory limits
-ENV SESSION_SECRET=tymczasowy_sekret_do_builda_1234567890
+
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS="--max-old-space-size=448"
 RUN pnpm run build
