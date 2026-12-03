@@ -499,32 +499,12 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
 
                     <div>
                       <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Firefli features, enhancements, and modifications:
+                        Alveo features, enhancements, and modifications:
                       </h3>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2026 Firefli. All rights reserved.
+                        Copyright © 2026 Alveo. All rights reserved.
                       </p>
                     </div>
-
-                    <div>
-                      <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Orbit features, enhancements, and modifications:
-                      </h3>
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2026 Planetary. All rights reserved.
-                      </p>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Original Tovy features and code:
-                      </h3>
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2022 Tovy. All rights reserved.
-                      </p>
-                    </div>
-
-                  </div>
 
                   <div className="mt-6">
                     <button
