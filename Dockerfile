@@ -34,7 +34,7 @@ ENV NEXTAUTH_URL=$NEXTAUTH_URL
 
 # Build the app within memory limits
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_OPTIONS="--max-old-space-size=460"
+ENV NODE_OPTIONS="--max-old-space-size=448"
 RUN pnpm store prune && pnpm run build
 
 # Set ownership to non-root user
