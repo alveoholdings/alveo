@@ -9,7 +9,7 @@ import Slider from "@/components/slider";
 import Input from "@/components/input";
 import axios from "axios";
 import { toast } from "react-hot-toast";
-import { IconCheck, IconX, IconLoader2 } from "@tabler/icons-react";
+import { IconCheck, IconX, IconLoader2, IconLock } from "@tabler/icons-react";
 
 type FormData = {
 	username: string;
@@ -25,7 +25,7 @@ const Login: NextPage = () => {
 	const [isLoading, setIsLoading] = useState(false);
 	const methods = useForm<{groupid: string}>();
 	const signupform = useForm<FormData>();
-	const { register, handleSubmit, watch, formState: { errors } } = methods;
+	const { register, handleSubmit } = methods;
 	const [selectedSlide, setSelectedSlide] = useState(0);
 	const [ready, setReady] = useState(false);
 	const [useCreateWs, setUseCreateWs] = useState(false);
@@ -208,7 +208,7 @@ const Login: NextPage = () => {
 
 	async function createAccount() {
 		if (!isUsernameAuthorized) {
-			toast.error("Not authorized to create a workspace. Only hrrvsz can create workspaces.");
+			toast.error("You do not have permission to create a workspace.");
 			return;
 		}
 		if (apiKeyStatus !== "valid") {
@@ -353,6 +353,46 @@ const Login: NextPage = () => {
 		);
 	}
 
+	if (!isUsernameAuthorized) {
+		return (
+			<div className="relative flex h-screen overflow-hidden">
+				<canvas
+					ref={canvasRef}
+					className="absolute inset-0 w-full h-full"
+					style={{ zIndex: 0 }}
+				/>
+				<div className="relative z-10 flex w-full h-full items-center justify-center p-4">
+					<p className="text-md -mt-1 text-white absolute top-4 left-4 xs:hidden md:text-6xl font-extrabold">
+						👋 Welcome <br /> to <span className="text-pink-100"> Alveo </span>
+					</p>
+					<div className="w-full max-w-md rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 p-8 shadow-2xl text-center">
+						<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
+							<IconLock size={24} />
+						</div>
+						<h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
+							No Workspace Access
+						</h1>
+						<p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
+							You are not currently assigned to any workspace and do not have permission to create one.
+						</p>
+						<p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+							Please contact your workspace administrator if you believe this is a mistake.
+						</p>
+						<div className="mt-6 flex justify-center">
+							<button
+								type="button"
+								onClick={() => Router.push("/")}
+								className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-firefli text-white hover:bg-firefli/80 transition"
+							>
+								Return Home
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
 	return (
 		<div className="relative flex h-screen overflow-hidden">
 			<canvas
@@ -370,29 +410,6 @@ const Login: NextPage = () => {
 					<p className="text-md -mt-1 text-zinc-500 dark:text-zinc-200">
 						To setup your Alveo workspace, we'll need some information.
 					</p>
-
-					<div
-						className={`mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${
-							isUsernameAuthorized
-								? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-								: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
-						}`}
-					>
-						{isUsernameAuthorized ? (
-							<>
-								<IconCheck size={16} className="shrink-0" />
-								<span>Authorized to create workspace ({login?.username})</span>
-							</>
-						) : (
-							<>
-								<IconX size={16} className="shrink-0" />
-								<span>
-									Not authorized to create workspace
-									{login?.username ? ` (${login.username})` : ""}
-								</span>
-							</>
-						)}
-					</div>
 
 					<FormProvider {...methods}>
 						<form className="mt-2" onSubmit={handleSubmit(nextSlide)}>
@@ -499,7 +516,7 @@ const Login: NextPage = () => {
 							type="button"
 							onClick={() => {
 								if (!isUsernameAuthorized) {
-									toast.error("Not authorized to create a workspace.");
+									toast.error("You do not have permission to create a workspace.");
 									return;
 								}
 								if (apiKeyStatus !== "valid") {
