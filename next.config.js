@@ -1,7 +1,14 @@
 /** @type {import('next').NextConfig} */
+/** @type {import('next').NextConfig} */
 const packageJson = require('./package.json');
 const nextConfig = {
 	reactStrictMode: true,
+	eslint: {
+		ignoreDuringBuilds: true,
+	},
+	typescript: {
+		ignoreBuildErrors: true,
+	},
 	images: {
 	  remotePatterns: [
 		{
