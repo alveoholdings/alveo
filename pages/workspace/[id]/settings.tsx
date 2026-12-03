@@ -12,14 +12,14 @@ import * as Instance from "@/components/settings/instance"
 import * as Services from "@/components/settings/services"
 import toast, { Toaster } from "react-hot-toast"
 import { getGroupRoles } from "@/utils/roblox"
-import { withPermissionCheckSsr } from "@/utils/permissionsManager"
+import { withSessionSsr } from "@/lib/withSession"
 import prisma from "@/utils/database"
 import { useState, useEffect } from "react"
 import clsx from "clsx"
 import { useRouter } from "next/router"
 import axios from "axios"
 
-export const getServerSideProps: GetServerSideProps = withPermissionCheckSsr(async ({ params, res, req }) => {
+export const getServerSideProps: GetServerSideProps = withSessionSsr(async ({ params, res, req }) => {
   if (!params?.id) {
     res.statusCode = 404
     return { props: {} }
@@ -27,6 +27,16 @@ export const getServerSideProps: GetServerSideProps = withPermissionCheckSsr(asy
 
   const workspaceGroupId = Number.parseInt(params.id as string);
   const currentUserId = req.session?.userid;
+
+  if (!currentUserId) {
+    return {
+      redirect: {
+        destination: "/login",
+        permanent: false,
+      },
+    };
+  }
+
   const currentUser = await prisma.user.findFirst({
     where: { userid: BigInt(currentUserId) },
     include: {
@@ -42,6 +52,30 @@ export const getServerSideProps: GetServerSideProps = withPermissionCheckSsr(asy
   const membership = currentUser?.workspaceMemberships?.[0];
   const isAdmin = membership?.isAdmin || false;
   const userPermissions = currentUser?.roles?.[0]?.permissions || [];
+
+  const allowedPermissions = [
+    "admin",
+    "workspace_customisation",
+    "reset_activity",
+    "manage_features",
+    "manage_apikeys",
+    "view_audit_logs",
+  ];
+  const isAuthorized =
+    isAdmin || userPermissions.some((perm: string) => allowedPermissions.includes(perm));
+
+  if (!isAuthorized) {
+    return {
+      props: {
+        roles: [],
+        departments: [],
+        grouproles: [],
+        isAdmin: false,
+        userPermissions: [],
+        isUnauthorized: true,
+      },
+    };
+  }
 
   const grouproles = await getGroupRoles(Number(params.id))
 
@@ -64,9 +98,10 @@ export const getServerSideProps: GetServerSideProps = withPermissionCheckSsr(asy
       grouproles,
       isAdmin,
       userPermissions,
+      isUnauthorized: false,
     },
   }
-}, ["admin", "workspace_customisation", "reset_activity", "manage_features", "manage_apikeys", "view_audit_logs"])
+})
 
 type Props = {
   roles: []
@@ -74,6 +109,7 @@ type Props = {
   grouproles: []
   isAdmin: boolean
   userPermissions: string[]
+  isUnauthorized?: boolean
 }
 
 const SECTIONS = {
@@ -179,7 +215,14 @@ const SECTIONS = {
   },
 }
 
-const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdmin, userPermissions }) => {
+const Settings: pageWithLayout<Props> = ({
+  roles,
+  departments,
+  grouproles,
+  isAdmin,
+  userPermissions,
+  isUnauthorized = false,
+}) => {
   const router = useRouter()
   const [isSidebarExpanded] = useState(true)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
@@ -213,11 +256,52 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
     return false;
   });
 
+  const isLocked = isUnauthorized || availableSections.length === 0;
+
   useEffect(() => {
-    if (availableSections.length > 0 && !availableSections.find(([key]) => key === activeSection)) {
+    if (!isLocked && availableSections.length > 0 && !availableSections.find(([key]) => key === activeSection)) {
       router.replace(`/workspace/${router.query.id}/settings?section=${availableSections[0][0]}`, undefined, { shallow: true });
     }
-  }, [activeSection, availableSections, router]);
+  }, [activeSection, availableSections, router, isLocked]);
+
+  if (isLocked) {
+    return (
+      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+        <div className="pagePadding">
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold text-zinc-900 dark:text-white">Settings</h1>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+              Manage your workspace preferences and configurations
+            </p>
+          </div>
+
+          <div className="max-w-xl mx-auto mt-12 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-sm p-8 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
+              <IconLock size={24} />
+            </div>
+            <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
+              Access Restricted
+            </h2>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
+              You do not have permission to view or modify workspace settings. All configuration options are locked for your account.
+            </p>
+            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+              Please contact your workspace administrator if you require access.
+            </p>
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={() => router.push(`/workspace/${router.query.id}`)}
+                className="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-medium hover:opacity-90 transition"
+              >
+                Back to Workspace
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const handleDeleteAllSessions = async () => {
     if (!router.query.id) return
