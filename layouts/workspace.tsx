@@ -167,7 +167,7 @@ const workspace: LayoutProps = ({ children }) => {
 			"bg-sky-400": "#38bdf8",
 			"bg-indigo-400": "#818cf8",
 			"bg-violet-400": "#a78bfa",
-			"bg-firefli": "#9300df",
+			"bg-alveo": "#9300df",
 			"bg-rose-600": "#e11d48",
 			"bg-orange-600": "#ea580c",
 			"bg-amber-600": "#d97706",
@@ -659,11 +659,11 @@ const workspace: LayoutProps = ({ children }) => {
 	}, [router.asPath, router.query.id, router.query.section, savedViews, localViews, router, workspace.isAdmin, workspace.yourPermission, workspace.settings?.guidesEnabled, workspace.settings?.policiesEnabled, workspace.settings?.sessionsEnabled, workspace.settings?.recommendationsEnabled, deleteSavedView, pendingPolicyCount, pendingNoticesCount]);
 
 	const showSecondarySidebar = !!getSecondarySidebar;
-	const workspaceBg = workspace && workspace.groupTheme ? "" : "bg-firefli";
+	const workspaceBg = workspace && workspace.groupTheme ? "" : "bg-alveo";
 	return (
 		<div className={clsx("h-screen-safe overflow-hidden bg-white/80 dark:bg-zinc-800/80", workspaceBg)}> 
 		<Head>
-			<title>{workspace.groupName ? `Firefli - ${workspace.groupName}` : "Loading..."}</title>
+			<title>{workspace.groupName ? `Alveo - ${workspace.groupName}` : "Loading..."}</title>
 			<link rel="icon" href={`${workspace.groupThumbnail}`} />
 			</Head>
 
