@@ -193,6 +193,16 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
     };
   }, []);
 
+  // Console warning in browser
+  useEffect(() => {
+    console.info(
+      "%cAlveo%c - Manage your group like never before\n\nUnder no circumstances should you paste anything into this console.",
+      "font-weight: bold; font-size: 1.2em;",
+      "",
+      "font-style: italic;"
+    );
+  }, []);
+
   if (instanceError) {
     return (
       <>
@@ -219,11 +229,6 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
           <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
           <link rel="apple-touch-icon" href="/favicon.png" />
           <link rel="manifest" href="/manifest.json" />
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `console.info('%cAlveo%c - Manage your group like never before%c\\n\\nUnder no circumstances should you paste anything into this console.', 'font-weight: bold; font-size: 1.2em;', '', 'font-style: italic;');`,
-            }}
-          />
         </Head>
 
         <AuthProvider loading={loading} setLoading={setLoading} />
@@ -371,6 +376,3 @@ function Initializer() {
 }
 
 export default MyApp;
-```[cite: 6, 7]
-
-Pamiętaj tylko, żeby w pojedynczych plikach podstron (np. w `pages/welcome.tsx`) nie było własnego `<title>...</title>`, bo ono nadpisze ten tytuł na danej podstronie. Jeśli po deployu któraś trasa dalej pokaże inny napis, podeślij ten konkretny plik strony.
