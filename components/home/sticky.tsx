@@ -34,8 +34,8 @@ function getRandomBg(username: string) {
 }
 
 const defaultAnnouncement: Announcement = {
-  title: "Firefli",
-  subtitle: "Aloha and welcome to your Firefli workspace!",
+  title: "Alveo",
+  subtitle: "Aloha and welcome to your Alveo workspace!",
   sections: [
     {
       title: "👋 Getting started",
