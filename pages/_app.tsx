@@ -1,4 +1,10 @@
-"use client";
+import BetaGate from "@/components/BetaGate";
+
+// wewnątrz MyApp:
+return (
+  <RecoilRoot>
+    <BetaGate>
+      {"use client";
 
 import type React from "react";
 
@@ -376,3 +382,7 @@ function Initializer() {
 }
 
 export default MyApp;
+}
+    </BetaGate>
+  </RecoilRoot>
+);
