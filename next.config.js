@@ -1,13 +1,16 @@
 /** @type {import('next').NextConfig} */
-/** @type {import('next').NextConfig} */
 const packageJson = require('./package.json');
 const nextConfig = {
 	reactStrictMode: true,
+	output: 'standalone',
 	eslint: {
 		ignoreDuringBuilds: true,
 	},
 	typescript: {
 		ignoreBuildErrors: true,
+	},
+	experimental: {
+		webpackBuildWorker: false,
 	},
 	images: {
 	  remotePatterns: [
@@ -25,7 +28,6 @@ const nextConfig = {
 	async headers() {
 	  return [
 		{
-		  // Apply these headers to all routes
 		  source: '/:path*',
 		  headers: [
 			{
