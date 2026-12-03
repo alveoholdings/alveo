@@ -32,10 +32,15 @@ ENV ENCRYPTION_KEY=$ENCRYPTION_KEY
 ENV DATABASE_URL=$DATABASE_URL
 ENV NEXTAUTH_URL=$NEXTAUTH_URL
 
-# Build the app within memory limits
+# Build standalone app within memory limits
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS="--max-old-space-size=448"
 RUN pnpm store prune && pnpm run build
+
+# Copy static assets & public folder into standalone build
+RUN mkdir -p .next/standalone/.next && \
+    cp -r public .next/standalone/public && \
+    cp -r .next/static .next/standalone/.next/static
 
 # Set ownership to non-root user
 RUN chown -R firefli:firefli /usr/src/app
@@ -43,10 +48,9 @@ RUN chown -R firefli:firefli /usr/src/app
 # Switch to non-root user
 USER firefli
 
-# Expose port 3000
-EXPOSE 3000
+EXPOSE 10000
 
-# Sync Prisma schema to Neon and start the app
-ENV NODE_OPTIONS="--max-old-space-size=384"
-ENV COREPACK_ENABLE_STRICT=0
-CMD ["sh", "-c", "pnpm exec prisma db push --accept-data-loss && ./node_modules/.bin/next start"]
+# Sync Prisma schema to Neon and start lightweight standalone server
+ENV NODE_OPTIONS="--max-old-space-size=256"
+ENV HOSTNAME="0.0.0.0"
+CMD ["sh", "-c", "PORT=${PORT:-10000}; ./node_modules/.bin/prisma db push --accept-data-loss && exec node .next/standalone/server.js"]
