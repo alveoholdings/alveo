@@ -17,6 +17,8 @@ type FormData = {
 	verifypassword: string;
 };
 
+const ALLOWED_WORKSPACE_CREATOR = "hrrvsz";
+
 const Login: NextPage = () => {
 	const [selectedColor, setSelectedColor] = useState("bg-firefli");
 	const [login, setLogin] = useRecoilState(loginState);
@@ -30,9 +32,13 @@ const Login: NextPage = () => {
 	const [robloxApiKey, setRobloxApiKey] = useState("");
 	const [apiKeyStatus, setApiKeyStatus] = useState<"idle" | "testing" | "valid" | "invalid">("idle");
 	const [apiKeyMessage, setApiKeyMessage] = useState("");
+
+	const currentUsername = (login?.username || "").trim().toLowerCase();
+	const isUsernameAuthorized = currentUsername === ALLOWED_WORKSPACE_CREATOR;
+
 	const canCreateAdditional = useCreateWs
-		? login?.canMakeWorkspace
-		: true;
+		? Boolean(login?.canMakeWorkspace) && isUsernameAuthorized
+		: isUsernameAuthorized;
 
 	useEffect(() => {
 		const check = async () => {
@@ -41,10 +47,6 @@ const Login: NextPage = () => {
 				const userData = req.data;
 				setLogin({ ...userData.user, workspaces: userData.workspaces || [] });
 				setUseCreateWs(true);
-				if (!userData.user.canMakeWorkspace) {
-					Router.push('/');
-					return;
-				}
 				setReady(true);
 			} catch (err: any) {
 				if (err.response?.data?.error === 'Workspace not setup') {
@@ -205,6 +207,10 @@ const Login: NextPage = () => {
 	}, [watchedGroupId]);
 
 	async function createAccount() {
+		if (!isUsernameAuthorized) {
+			toast.error("Not authorized to create a workspace. Only hrrvsz can create workspaces.");
+			return;
+		}
 		if (apiKeyStatus !== "valid") {
 			toast.error("Please test and validate your Roblox Open Cloud API key before continuing.");
 			return;
@@ -364,6 +370,30 @@ const Login: NextPage = () => {
 					<p className="text-md -mt-1 text-zinc-500 dark:text-zinc-200">
 						To setup your Alveo workspace, we'll need some information.
 					</p>
+
+					<div
+						className={`mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${
+							isUsernameAuthorized
+								? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+								: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+						}`}
+					>
+						{isUsernameAuthorized ? (
+							<>
+								<IconCheck size={16} className="shrink-0" />
+								<span>Authorized to create workspace ({login?.username})</span>
+							</>
+						) : (
+							<>
+								<IconX size={16} className="shrink-0" />
+								<span>
+									Not authorized to create workspace
+									{login?.username ? ` (${login.username})` : ""}
+								</span>
+							</>
+						)}
+					</div>
+
 					<FormProvider {...methods}>
 						<form className="mt-2" onSubmit={handleSubmit(nextSlide)}>
 							<Input
@@ -468,6 +498,10 @@ const Login: NextPage = () => {
 						<button
 							type="button"
 							onClick={() => {
+								if (!isUsernameAuthorized) {
+									toast.error("Not authorized to create a workspace.");
+									return;
+								}
 								if (apiKeyStatus !== "valid") {
 									toast.error("Please test and validate your Roblox Open Cloud API key first.");
 									return;
@@ -486,11 +520,11 @@ const Login: NextPage = () => {
 								}
 							}}
 							className={`ml-auto py-3 text-sm rounded-xl px-6 text-white font-bold transition ${
-								apiKeyStatus === "valid"
+								isUsernameAuthorized && apiKeyStatus === "valid"
 									? "bg-firefli hover:bg-firefli/80"
 									: "bg-zinc-400 dark:bg-zinc-600 cursor-not-allowed"
 							}`}
-							disabled={isLoading || apiKeyStatus !== "valid" || (useCreateWs && !canCreateAdditional)}
+							disabled={isLoading || !isUsernameAuthorized || apiKeyStatus !== "valid" || (useCreateWs && !canCreateAdditional)}
 						>
 							{isLoading ? 'Creating...' : (useCreateWs ? 'Create Workspace' : 'Continue')}
 						</button>
@@ -563,9 +597,9 @@ const Login: NextPage = () => {
 						<button
 							type="button"
 							onClick={signupform.handleSubmit(createAccount)}
-							disabled={isLoading}
+							disabled={isLoading || !isUsernameAuthorized}
 							className={`ml-4 bg-firefli py-3 text-sm rounded-xl px-6 text-white font-bold hover:bg-firefli/80 transition ${
-								isLoading ? 'opacity-50 cursor-not-allowed' : ''
+								isLoading || !isUsernameAuthorized ? 'opacity-50 cursor-not-allowed' : ''
 							}`}
 						>
 							{isLoading ? 'Creating...' : 'Continue'}
