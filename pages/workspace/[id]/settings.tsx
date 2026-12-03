@@ -1,11 +1,9 @@
 "use client"
 
 import type { pageWithLayout } from "@/layoutTypes"
-import { loginState } from "@/state"
 import { IconChevronRight, IconHome, IconLock, IconFlag, IconKey, IconServer, IconBellExclamation, IconHourglassHigh, IconCalendarEvent, IconBrandDiscord, IconTrash } from "@tabler/icons-react"
 import Permissions from "@/components/settings/permissions"
 import Workspace from "@/layouts/workspace"
-import { useRecoilState } from "recoil"
 import type { GetServerSideProps } from "next"
 import * as All from "@/components/settings/general"
 import * as Api from "@/components/settings/api"
@@ -16,7 +14,6 @@ import toast, { Toaster } from "react-hot-toast"
 import { getGroupRoles } from "@/utils/roblox"
 import { withPermissionCheckSsr } from "@/utils/permissionsManager"
 import prisma from "@/utils/database"
-import { getUsername, getDisplayName } from "@/utils/userinfoEngine"
 import { useState, useEffect } from "react"
 import clsx from "clsx"
 import { useRouter } from "next/router"
@@ -41,14 +38,13 @@ export const getServerSideProps: GetServerSideProps = withPermissionCheckSsr(asy
       },
     },
   });
-  
+
   const membership = currentUser?.workspaceMemberships?.[0];
   const isAdmin = membership?.isAdmin || false;
   const userPermissions = currentUser?.roles?.[0]?.permissions || [];
 
   const grouproles = await getGroupRoles(Number(params.id))
-  
-  // Only fetch roles and departments for settings, users are loaded on-demand via API
+
   const roles = await prisma.role.findMany({
     where: {
       workspaceGroupId: Number.parseInt(params.id as string),
@@ -199,10 +195,10 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
   const canAccessSessions = hasPermission('manage_features');
   const canAccessFeatures = hasPermission('manage_features');
   const canAccessApi = hasPermission('manage_apikeys');
-  const canAccessPermissions = isAdmin || hasPermission('admin'); // Admins or admin permission
+  const canAccessPermissions = isAdmin || hasPermission('admin');
   const canAccessAudit = hasPermission('view_audit_logs');
-  const canAccessIntegrations = isAdmin || hasPermission('admin'); // Admins or admin permission
-  const canAccessInstance = isAdmin || hasPermission('admin'); // Admins or admin permission
+  const canAccessIntegrations = isAdmin || hasPermission('admin');
+  const canAccessInstance = isAdmin || hasPermission('admin');
 
   const availableSections = Object.entries(SECTIONS).filter(([key]) => {
     if (key === 'general') return canAccessGeneral;
@@ -268,25 +264,25 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
       )
     }
 
-	if (activeSection === "api") {
-	  const apiComponents = [...SECTIONS.api.components]
-	  const apiKeyIndex = apiComponents.findIndex(({ key }) => key.toLowerCase().includes("key"))
-	  if (apiKeyIndex > 0) {
-		const [apiKeyComponent] = apiComponents.splice(apiKeyIndex, 1)
-		apiComponents.unshift(apiKeyComponent)
-	  }
-	  return apiComponents.map(({ component: Component }, index) => (
-		<div key={index} className="bg-white dark:bg-zinc-800 rounded-lg shadow-sm p-4 sm:p-6 mb-4 last:mb-0">
-		  <div className="mb-4">
-			<Component triggerToast={toast} />
-		  </div>
-		</div>
-	  ))
-	}
+    if (activeSection === "api") {
+      const apiComponents = [...SECTIONS.api.components]
+      const apiKeyIndex = apiComponents.findIndex(({ key }) => key.toLowerCase().includes("key"))
+      if (apiKeyIndex > 0) {
+        const [apiKeyComponent] = apiComponents.splice(apiKeyIndex, 1)
+        apiComponents.unshift(apiKeyComponent)
+      }
+      return apiComponents.map(({ component: Component }, index) => (
+        <div key={index} className="bg-white dark:bg-zinc-800 rounded-lg shadow-sm p-4 sm:p-6 mb-4 last:mb-0">
+          <div className="mb-4">
+            <Component triggerToast={toast} />
+          </div>
+        </div>
+      ))
+    }
 
     const sectionItems = SECTIONS[activeSection as keyof typeof SECTIONS].components.map(({ component: Component, title, key }, index) => {
       const componentProps: any = { triggerToast: toast };
-      
+
       if (key === 'Admin') {
         componentProps.isAdmin = isAdmin;
       } else {
@@ -294,7 +290,7 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
         componentProps.hasResetActivityOnly = activeSection === 'activity' && !isAdmin && !userPermissions.includes('workspace_customisation');
       }
       const renderTitle = activeSection !== 'sessions';
-      
+
       return (
         <div key={index} className="bg-white dark:bg-zinc-800 rounded-lg shadow-sm p-4 sm:p-6 mb-4 last:mb-0">
           <div className="mb-4">
@@ -339,7 +335,6 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
       <div className="pagePadding">
-        {/* Header */}
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-zinc-900 dark:text-white">Settings</h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
@@ -380,7 +375,6 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
             </div>
           </div>
 
-          {/* Main Content */}
           <div className="flex-1 max-w-4xl">
             <div className="mb-4">
               <h2 className="text-lg font-medium text-zinc-900 dark:text-white">
@@ -435,6 +429,3 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
 Settings.layout = Workspace
 
 export default Settings
-```[cite: 9]
-
-Upewnij się tylko, że masz też dodany plik endpointu `/api/workspace/[id]/sessions/delete-all.ts`, żeby po kliknięciu **Yes** żądanie miało dokąd uderzyć.
