@@ -34,7 +34,7 @@ ENV NEXTAUTH_URL=$NEXTAUTH_URL
 
 # Build standalone app within memory limits
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_OPTIONS="--max-old-space-size=448"
+ENV NODE_OPTIONS="--max-old-space-size=384"
 RUN pnpm store prune && pnpm run build
 
 # Copy static assets & public folder into standalone build
