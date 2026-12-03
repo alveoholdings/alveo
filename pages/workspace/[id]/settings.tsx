@@ -2,7 +2,7 @@
 
 import type { pageWithLayout } from "@/layoutTypes"
 import { loginState } from "@/state"
-import { IconChevronRight, IconHome, IconLock, IconFlag, IconKey, IconServer, IconBellExclamation, IconHourglassHigh, IconCalendarEvent, IconBrandDiscord } from "@tabler/icons-react"
+import { IconChevronRight, IconHome, IconLock, IconFlag, IconKey, IconServer, IconBellExclamation, IconHourglassHigh, IconCalendarEvent, IconBrandDiscord, IconTrash } from "@tabler/icons-react"
 import Permissions from "@/components/settings/permissions"
 import Workspace from "@/layouts/workspace"
 import { useRecoilState } from "recoil"
@@ -20,6 +20,7 @@ import { getUsername, getDisplayName } from "@/utils/userinfoEngine"
 import { useState, useEffect } from "react"
 import clsx from "clsx"
 import { useRouter } from "next/router"
+import axios from "axios"
 
 export const getServerSideProps: GetServerSideProps = withPermissionCheckSsr(async ({ params, res, req }) => {
   if (!params?.id) {
@@ -185,6 +186,8 @@ const SECTIONS = {
 const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdmin, userPermissions }) => {
   const router = useRouter()
   const [isSidebarExpanded] = useState(true)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [isDeletingSessions, setIsDeletingSessions] = useState(false)
   const activeSection = (router.query.section as string) || "general"
 
   const hasPermission = (permission: string) => {
@@ -219,6 +222,22 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
       router.replace(`/workspace/${router.query.id}/settings?section=${availableSections[0][0]}`, undefined, { shallow: true });
     }
   }, [activeSection, availableSections, router]);
+
+  const handleDeleteAllSessions = async () => {
+    if (!router.query.id) return
+    setIsDeletingSessions(true)
+    try {
+      const res = await axios.post(`/api/workspace/${router.query.id}/sessions/delete-all`)
+      const deletedCount = res.data?.deletedCount ?? 0
+      toast.success(`Deleted ${deletedCount} sessions permanently.`)
+      setIsDeleteModalOpen(false)
+    } catch (error: any) {
+      console.error("Failed to delete all sessions:", error)
+      toast.error(error?.response?.data?.error || "Failed to delete sessions.")
+    } finally {
+      setIsDeletingSessions(false)
+    }
+  }
 
   const renderContent = () => {
     if (activeSection === "permissions") {
@@ -265,7 +284,7 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
 	  ))
 	}
 
-    return SECTIONS[activeSection as keyof typeof SECTIONS].components.map(({ component: Component, title, key }, index) => {
+    const sectionItems = SECTIONS[activeSection as keyof typeof SECTIONS].components.map(({ component: Component, title, key }, index) => {
       const componentProps: any = { triggerToast: toast };
       
       if (key === 'Admin') {
@@ -285,6 +304,36 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
         </div>
       );
     })
+
+    if (activeSection === "sessions") {
+      return (
+        <>
+          {sectionItems}
+          <div className="bg-white dark:bg-zinc-800 border border-red-500/30 rounded-lg shadow-sm p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-medium text-zinc-900 dark:text-white">
+                  Delete All Sessions
+                </h3>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                  Permanently remove all sessions across all days in this workspace.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium transition-colors shrink-0"
+              >
+                <IconTrash size={16} />
+                <span>Delete All Sessions</span>
+              </button>
+            </div>
+          </div>
+        </>
+      )
+    }
+
+    return sectionItems
   }
 
   return (
@@ -346,6 +395,38 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
           </div>
         </div>
       </div>
+
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">
+              Are you sure?
+            </h3>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+              This will permanently delete all sessions across all days. This action cannot be undone.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={isDeletingSessions}
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="px-4 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-sm font-medium transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingSessions}
+                onClick={handleDeleteAllSessions}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium transition-colors disabled:opacity-50"
+              >
+                {isDeletingSessions ? "Deleting..." : "Yes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Toaster position="bottom-center" />
     </div>
   )
@@ -354,3 +435,6 @@ const Settings: pageWithLayout<Props> = ({ roles, departments, grouproles, isAdm
 Settings.layout = Workspace
 
 export default Settings
+```[cite: 9]
+
+Upewnij się tylko, że masz też dodany plik endpointu `/api/workspace/[id]/sessions/delete-all.ts`, żeby po kliknięciu **Yes** żądanie miało dokąd uderzyć.
