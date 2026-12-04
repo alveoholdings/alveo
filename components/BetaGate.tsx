@@ -4,14 +4,14 @@ import { useRecoilState } from "recoil";
 import { loginState } from "@/state";
 import { IconFlask2 } from "@tabler/icons-react";
 
-const ALLOWED_BETA_USER = "hrrvsz";
+const ALLOWED_BETA_USER = "hrrvsz"; "AlveoAII";
 
 export default function BetaGate({ children }: { children: React.ReactNode }) {
   const [login, setLogin] = useRecoilState(loginState);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
-    let active = false;
+    let active = true;
 
     const verifyUser = async () => {
       try {
