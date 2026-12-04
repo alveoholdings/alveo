@@ -485,7 +485,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                   <div className="mt-4 space-y-4">
                     <div>
                       <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Alveo:
+                        Alveo
                       </h3>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400">
                         Copyright © 2026 Alveo. Created by hrrvsz. All rights reserved.
