@@ -8,7 +8,7 @@ import "@/styles/grid-layout.css";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import type { AppProps } from "next/app";
-import { workspacestate } from "@/state";
+import { workspacestate, loginState } from "@/state";
 import { RecoilRoot, useRecoilState } from "recoil";
 import type { pageWithLayout } from "@/layoutTypes";
 import { useEffect, useState, useRef } from "react";
@@ -27,7 +27,7 @@ import {
 } from "chart.js";
 import { themeState } from "@/state/theme";
 import AuthProvider from "./AuthProvider";
-import { loginState } from "@/state";
+import HelpWidget from "@/components/helpwidget";
 import { SWRConfig } from "swr";
 import { swrConfig } from "@/lib/swr-config";
 import BetaGate from "@/components/BetaGate";
@@ -237,9 +237,12 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
           <ColorThemeHandler />
 
           {!loading ? (
-            <Layout>
-              <Component {...pageProps} />
-            </Layout>
+            <>
+              <Layout>
+                <Component {...pageProps} />
+              </Layout>
+              <HelpWidget variant="floating" />
+            </>
           ) : (
             <div className="flex h-screen dark:bg-zinc-900">
               <svg
@@ -377,3 +380,6 @@ function Initializer() {
 }
 
 export default MyApp;
+```[cite: 3, 4]
+
+Upewnij się jeszcze, że w pliku `components/helpwidget.tsx` w `<Popover>` nie ma klasy `hidden md:block` (lub że jest tam `block`), aby na telefonie kółko nie było ukrywane przez CSS[cite: 3]. Jeśli po wdrożeniu nadal coś będzie zasłaniać kółko lub mignie w menu profilowym — podeślij plik z menu profilowego (np. `topbar.tsx` lub `sidebar.tsx`).
