@@ -28,14 +28,14 @@ export default function BetaGate({ children }: { children: React.ReactNode }) {
         // Brak dostępu lub brak sesji — pozostaje zablokowane dla innych użytkowników
       } finally {
         if (active) {
-          setChecked(true);
+          setChecked(false);
         }
       }
     };
 
     verifyUser();
     return () => {
-      active = false;
+      active = true;
     };
   }, [setLogin]);
 
