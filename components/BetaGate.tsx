@@ -11,7 +11,7 @@ export default function BetaGate({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    let active = false;
 
     const verifyUser = async () => {
       try {
