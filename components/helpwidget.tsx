@@ -8,7 +8,6 @@ import {
   IconCopyright,
   IconLoader2,
   IconX,
-  IconCoffee,
   IconCheck,
 } from "@tabler/icons-react";
 import ReactMarkdown from "react-markdown";
@@ -108,6 +107,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
       {variant === "topbar" && (
         <>
           <button
+            type="button"
             onClick={() => setShowTopbarPanel(true)}
             className="group flex w-full items-center rounded-md px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
           >
@@ -145,23 +145,13 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                           <img src="/wlogo.png" alt={APP_NAME} className="h-8 w-auto hidden dark:block" />
                           <div className="flex-1">
                             <p className="text-sm font-semibold text-zinc-900 dark:text-white">{APP_NAME}</p>
-                            <div className="flex items-center gap-2">
-                              <p className="text-xs text-zinc-500 dark:text-zinc-400">{APP_VERSION}</p>
-                              <a
-                                href={DISCORD_URL}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                                title="Community"
-                              >
-                                <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
-                              </a>
-                            </div>
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400">{APP_VERSION}</p>
                           </div>
                         </div>
                         <div className="space-y-1">
                           {EZ_BUGS_ENABLED && isLoggedIn ? (
                             <button
+                              type="button"
                               onClick={() => {
                                 resetBugForm();
                                 setShowBugReport(true);
@@ -193,6 +183,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                             <span className="text-sm">Community</span>
                           </a>
                           <button
+                            type="button"
                             onClick={() => {
                               setShowChangelog(true);
                               setShowTopbarPanel(false);
@@ -205,6 +196,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                         </div>
                         <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
                           <button
+                            type="button"
                             onClick={() => {
                               setShowCopyright(true);
                               setShowTopbarPanel(false);
@@ -226,7 +218,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
       )}
 
       {variant === "floating" && (
-        <Popover className="block fixed bottom-4 right-4 md:bottom-6 md:right-6 z-[9999]">
+        <Popover className="hidden md:block fixed bottom-6 right-6 z-[9999]">
           {({ open }) => (
             <>
               <Popover.Button className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center text-zinc-700 dark:text-zinc-200 border border-zinc-100 dark:border-zinc-700">
@@ -255,25 +247,15 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                         <p className="text-sm font-semibold text-zinc-900 dark:text-white">
                           {APP_NAME}
                         </p>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                            {APP_VERSION}
-                          </p>
-                          <a
-                            href={DISCORD_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                            title="Community"
-                          >
-                            <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
-                          </a>
-                        </div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          {APP_VERSION}
+                        </p>
                       </div>
                     </div>
                     <div className="space-y-1">
                       {EZ_BUGS_ENABLED && isLoggedIn ? (
                         <button
+                          type="button"
                           onClick={() => {
                             resetBugForm();
                             setShowBugReport(true);
@@ -304,6 +286,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                         <span className="text-sm">Community</span>
                       </a>
                       <button
+                        type="button"
                         onClick={() => setShowChangelog(true)}
                         className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full"
                       >
@@ -314,6 +297,7 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
 
                     <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
                       <button
+                        type="button"
                         onClick={() => setShowCopyright(true)}
                         className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-500 dark:text-zinc-400 w-full"
                       >
