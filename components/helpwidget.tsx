@@ -11,7 +11,6 @@ import {
   IconCoffee,
   IconCheck,
 } from "@tabler/icons-react";
-import packageJson from "../package.json";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeRaw from "rehype-raw";
@@ -21,6 +20,8 @@ import { loginState } from "@/state";
 
 const EZ_BUGS_ENABLED = process.env.NEXT_PUBLIC_EZ_BUGS_ENABLED === "true";
 const DISCORD_URL = "https://discord.gg/H9Vs24XeHa";
+const APP_NAME = "Alveo";
+const APP_VERSION = "v2.0";
 
 interface ChangelogCategory {
   name: string;
@@ -102,10 +103,6 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
     }
   }, [showChangelog, changelogItems.length]);
 
-  function clsx(...classes: (string | undefined | null | false)[]): string {
-    return classes.filter(Boolean).join(" ");
-  }
-
   return (
     <>
       {variant === "topbar" && (
@@ -144,18 +141,18 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                     <Dialog.Panel className="w-full max-w-sm transform overflow-hidden rounded-2xl bg-white dark:bg-zinc-800 text-left shadow-xl transition-all">
                       <div className="p-4">
                         <div className="flex items-center gap-3 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-700">
-                          <img src="/logo.png" alt="Alveo" className="h-8 w-auto dark:hidden" />
-                          <img src="/wlogo.png" alt="Alveo" className="h-8 w-auto hidden dark:block" />
+                          <img src="/logo.png" alt={APP_NAME} className="h-8 w-auto dark:hidden" />
+                          <img src="/wlogo.png" alt={APP_NAME} className="h-8 w-auto hidden dark:block" />
                           <div className="flex-1">
-                            <p className="text-sm font-semibold text-zinc-900 dark:text-white">Alveo</p>
+                            <p className="text-sm font-semibold text-zinc-900 dark:text-white">{APP_NAME}</p>
                             <div className="flex items-center gap-2">
-                              <p className="text-xs text-zinc-500 dark:text-zinc-400">v{packageJson.version}</p>
+                              <p className="text-xs text-zinc-500 dark:text-zinc-400">{APP_VERSION}</p>
                               <a
-                                href="https://buymeacoffee.com/teamfirefli"
+                                href={DISCORD_URL}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                                title="Buy us a coffee"
+                                title="Community"
                               >
                                 <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
                               </a>
@@ -252,22 +249,22 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                 <Popover.Panel className="absolute bottom-14 md:bottom-16 right-0 w-64 origin-bottom-right rounded-xl bg-white dark:bg-zinc-800 shadow-xl ring-1 ring-black dark:ring-zinc-700 ring-opacity-5 focus:outline-none">
                   <div className="p-4">
                     <div className="flex items-center gap-3 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-700">
-                      <img src="/logo.png" alt="Alveo" className="h-8 w-auto dark:hidden" />
-                      <img src="/wlogo.png" alt="Alveo" className="h-8 w-auto hidden dark:block" />
+                      <img src="/logo.png" alt={APP_NAME} className="h-8 w-auto dark:hidden" />
+                      <img src="/wlogo.png" alt={APP_NAME} className="h-8 w-auto hidden dark:block" />
                       <div className="flex-1">
                         <p className="text-sm font-semibold text-zinc-900 dark:text-white">
-                          Alveo
+                          {APP_NAME}
                         </p>
                         <div className="flex items-center gap-2">
                           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                            v{packageJson.version}
+                            {APP_VERSION}
                           </p>
                           <a
-                            href="https://buymeacoffee.com/teamfirefli"
+                            href={DISCORD_URL}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                            title="Buy us a coffee"
+                            title="Community"
                           >
                             <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
                           </a>
@@ -504,28 +501,10 @@ const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" 
                   <div className="mt-4 space-y-4">
                     <div>
                       <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Alveo features, enhancements, and modifications:
+                        Alveo:
                       </h3>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2026 Alveo. All rights reserved.
-                      </p>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Orbit features, enhancements, and modifications:
-                      </h3>
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2026 Planetary. All rights reserved.
-                      </p>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Original Tovy features and code:
-                      </h3>
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2022 Tovy. All rights reserved.
+                        Copyright © 2026 Alveo. Created by hrrvsz. All rights reserved.
                       </p>
                     </div>
                   </div>
