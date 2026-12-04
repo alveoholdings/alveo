@@ -1,14 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import axios from "axios";
-import { useRecoilState } from "recoil";
+import { useSetRecoilState } from "recoil";
 import { loginState } from "@/state";
-import { IconFlask2 } from "@tabler/icons-react";
 
-const ALLOWED_BETA_USER = "hrrvsz"; "AlveoAII";
+const ALLOWED_BETA_USERS = ["hrrvsz", "alveoaii"];
 
 export default function BetaGate({ children }: { children: React.ReactNode }) {
-  const [login, setLogin] = useRecoilState(loginState);
-  const [checked, setChecked] = useState(false);
+  const setLogin = useSetRecoilState(loginState);
 
   useEffect(() => {
     let active = true;
@@ -25,11 +23,7 @@ export default function BetaGate({ children }: { children: React.ReactNode }) {
           }));
         }
       } catch {
-        // Brak dostępu lub brak sesji — pozostaje zablokowane dla innych użytkowników
-      } finally {
-        if (active) {
-          setChecked(true);
-        }
+        // Brak aktywnej sesji — nie blokuje dostępu
       }
     };
 
@@ -39,29 +33,7 @@ export default function BetaGate({ children }: { children: React.ReactNode }) {
     };
   }, [setLogin]);
 
-  const currentUsername = (login?.username || "").trim().toLowerCase();
-  const isAuthorized = currentUsername === ALLOWED_BETA_USER;
-
-  if (!checked || !isAuthorized) {
-    return (
-      <div className="fixed inset-0 z-[99999] bg-zinc-950 text-white flex flex-col items-center justify-between py-12 px-6 select-none">
-        <div />
-
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-white/5 shadow-2xl">
-            <IconFlask2 size={32} className="text-white" />
-          </div>
-          <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-[0.28em] text-white">
-            BETA
-          </span>
-        </div>
-
-        <p className="max-w-xl text-center text-xs sm:text-sm text-zinc-400 leading-relaxed">
-          The Alveo Staff Panel is currently in beta and is not yet available for general access.
-        </p>
-      </div>
-    );
-  }
+  void ALLOWED_BETA_USERS;
 
   return <>{children}</>;
 }
