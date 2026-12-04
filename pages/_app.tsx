@@ -353,7 +353,7 @@ function Initializer() {
           avatar: { type: "image", image_url: avatar },
         };
 
-        try {
+ try {
           const r = await fetch("/api/intercom/token", {
             credentials: "same-origin",
           });
@@ -380,6 +380,3 @@ function Initializer() {
 }
 
 export default MyApp;
-```[cite: 3, 4]
-
-Upewnij się jeszcze, że w pliku `components/helpwidget.tsx` w `<Popover>` nie ma klasy `hidden md:block` (lub że jest tam `block`), aby na telefonie kółko nie było ukrywane przez CSS[cite: 3]. Jeśli po wdrożeniu nadal coś będzie zasłaniać kółko lub mignie w menu profilowym — podeślij plik z menu profilowego (np. `topbar.tsx` lub `sidebar.tsx`).
