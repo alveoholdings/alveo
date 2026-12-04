@@ -35,11 +35,7 @@ interface ChangelogItem {
   categories: ChangelogCategory[];
 }
 
-const HelpWidget = ({
-  variant = "floating",
-}: {
-  variant?: "floating" | "topbar" | "sidebar";
-}) => {
+const HelpWidget = ({ variant = "floating" }: { variant?: "floating" | "topbar" }) => {
   const [showCopyright, setShowCopyright] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [changelogItems, setChangelogItems] = useState<ChangelogItem[]>([]);
@@ -107,108 +103,11 @@ const HelpWidget = ({
     }
   }, [showChangelog, changelogItems.length]);
 
+	function clsx(...classes: (string | undefined | null | false)[]): string {
+		return classes.filter(Boolean).join(" ");
+	}
   return (
     <>
-      {variant === "sidebar" && (
-        <>
-          <button
-            type="button"
-            onClick={() => setShowTopbarPanel(true)}
-            aria-label="Help & Info"
-            className="w-full h-full flex items-center justify-center rounded-lg text-zinc-700 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-          >
-            <IconInfoCircle className="w-5 h-5" />
-          </button>
-          <Transition appear show={showTopbarPanel} as={Fragment}>
-            <Dialog as="div" className="relative z-[10000]" onClose={() => setShowTopbarPanel(false)}>
-              <Transition.Child
-                as={Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0"
-                enterTo="opacity-100"
-                leave="ease-in duration-200"
-                leaveFrom="opacity-100"
-                leaveTo="opacity-0"
-              >
-                <div className="fixed inset-0 bg-black/25" />
-              </Transition.Child>
-              <div className="fixed inset-0 overflow-y-auto">
-                <div className="flex min-h-full items-center justify-center p-4">
-                  <Transition.Child
-                    as={Fragment}
-                    enter="ease-out duration-300"
-                    enterFrom="opacity-0 scale-95"
-                    enterTo="opacity-100 scale-100"
-                    leave="ease-in duration-200"
-                    leaveFrom="opacity-100 scale-100"
-                    leaveTo="opacity-0 scale-95"
-                  >
-                    <Dialog.Panel className="w-full max-w-sm transform overflow-hidden rounded-2xl bg-white dark:bg-zinc-800 text-left shadow-xl transition-all">
-                      <div className="p-4">
-                        <div className="flex items-center gap-3 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-700">
-                          <img src="/logo.png" alt="Alveo" className="h-8 w-auto dark:hidden" />
-                          <img src="/wlogo.png" alt="Alveo" className="h-8 w-auto hidden dark:block" />
-                          <div className="flex-1">
-                            <p className="text-sm font-semibold text-zinc-900 dark:text-white">Alveo</p>
-                            <div className="flex items-center gap-2">
-                              <p className="text-xs text-zinc-500 dark:text-zinc-400">v{packageJson.version}</p>
-                              <a
-                                href="https://docs.alveo.app"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                                title="Support Alveo"
-                              >
-                                <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
-                              </a>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <a href="https://docs.alveo.app" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
-                            <IconBook className="w-4 h-4 text-zinc-500" />
-                            <span className="text-sm">Documentation</span>
-                          </a>
-                          <a href="https://github.com/hrrvsz" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
-                            <IconBrandGithub className="w-4 h-4 text-zinc-500" />
-                            <span className="text-sm">GitHub</span>
-                          </a>
-                          {EZ_BUGS_ENABLED && isLoggedIn ? (
-                            <button type="button" onClick={() => { resetBugForm(); setShowBugReport(true); setShowTopbarPanel(false); }} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full">
-                              <IconBug className="w-4 h-4 text-zinc-500" />
-                              <span className="text-sm">Report a Bug</span>
-                            </button>
-                          ) : (
-                            <a href="https://discord.gg/alveo" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
-                              <IconBug className="w-4 h-4 text-zinc-500" />
-                              <span className="text-sm">Bug Reports</span>
-                            </a>
-                          )}
-                          <a href="https://discord.gg/alveo" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
-                            <IconBrandDiscord className="w-4 h-4 text-zinc-500" />
-                            <span className="text-sm">Community</span>
-                          </a>
-                          <button type="button" onClick={() => { setShowChangelog(true); setShowTopbarPanel(false); }} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full">
-                            <IconHistory className="w-4 h-4 text-zinc-500" />
-                            <span className="text-sm">Changelog</span>
-                          </button>
-                        </div>
-                        <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
-                          <button type="button" onClick={() => { setShowCopyright(true); setShowTopbarPanel(false); }} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-500 dark:text-zinc-400 w-full">
-                            <IconCopyright className="w-4 h-4" />
-                            <span className="text-xs">Copyright Notices</span>
-                          </button>
-                        </div>
-                      </div>
-                    </Dialog.Panel>
-                  </Transition.Child>
-                </div>
-              </div>
-            </Dialog>
-          </Transition>
-        </>
-      )}
-
       {variant === "topbar" && (
         <>
           <button
@@ -245,18 +144,18 @@ const HelpWidget = ({
                     <Dialog.Panel className="w-full max-w-sm transform overflow-hidden rounded-2xl bg-white dark:bg-zinc-800 text-left shadow-xl transition-all">
                       <div className="p-4">
                         <div className="flex items-center gap-3 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-700">
-                          <img src="/logo.png" alt="Alveo" className="h-8 w-auto dark:hidden" />
-                          <img src="/wlogo.png" alt="Alveo" className="h-8 w-auto hidden dark:block" />
+                          <img src="/logo.png" alt="Firefli" className="h-8 w-auto dark:hidden" />
+                          <img src="/wlogo.png" alt="Firefli" className="h-8 w-auto hidden dark:block" />
                           <div className="flex-1">
-                            <p className="text-sm font-semibold text-zinc-900 dark:text-white">Alveo</p>
+                            <p className="text-sm font-semibold text-zinc-900 dark:text-white">Firefli</p>
                             <div className="flex items-center gap-2">
                               <p className="text-xs text-zinc-500 dark:text-zinc-400">v{packageJson.version}</p>
                               <a
-                                href="https://docs.alveo.app"
+                                href="https://buymeacoffee.com/teamfirefli"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                                title="Support Alveo"
+                                title="Buy us a coffee"
                               >
                                 <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
                               </a>
@@ -264,11 +163,11 @@ const HelpWidget = ({
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <a href="https://docs.alveo.app" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
+                          <a href="https://docs.firefli.net" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
                             <IconBook className="w-4 h-4 text-zinc-500" />
                             <span className="text-sm">Documentation</span>
                           </a>
-                          <a href="https://github.com/hrrvsz" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
+                          <a href="https://github.com/TeamFirefli/firefli" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
                             <IconBrandGithub className="w-4 h-4 text-zinc-500" />
                             <span className="text-sm">GitHub</span>
                           </a>
@@ -278,12 +177,12 @@ const HelpWidget = ({
                               <span className="text-sm">Report a Bug</span>
                             </button>
                           ) : (
-                            <a href="https://discord.gg/alveo" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
+                            <a href="https://feedback.firefli.net/bugs" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
                               <IconBug className="w-4 h-4 text-zinc-500" />
                               <span className="text-sm">Bug Reports</span>
                             </a>
                           )}
-                          <a href="https://discord.gg/alveo" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
+                          <a href="https://discord.gg/WtEkchUKqe" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200">
                             <IconBrandDiscord className="w-4 h-4 text-zinc-500" />
                             <span className="text-sm">Community</span>
                           </a>
@@ -307,124 +206,124 @@ const HelpWidget = ({
           </Transition>
         </>
       )}
-
       {variant === "floating" && (
-        <Popover className="hidden md:block fixed bottom-6 right-6 z-[9999]">
-          {({ open }) => (
-            <>
-              <Popover.Button className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center text-zinc-700 dark:text-zinc-200 border border-zinc-100 dark:border-zinc-700">
-                {open ? (
-                  <IconX className="w-5 h-5 md:w-6 md:h-6" />
-                ) : (
-                  <IconInfoCircle className="w-5 h-5 md:w-6 md:h-6" />
-                )}
-              </Popover.Button>
+      <Popover
+        className="hidden md:block fixed bottom-6 right-6 z-[9999]">
+        {({ open }) => (
+          <>
+            <Popover.Button className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:shadow-xl transition-all duration-200 flex items-center justify-center text-zinc-700 dark:text-zinc-200 border border-zinc-100 dark:border-zinc-700">
+              {open ? (
+                <IconX className="w-5 h-5 md:w-6 md:h-6" />
+              ) : (
+                <IconInfoCircle className="w-5 h-5 md:w-6 md:h-6" />
+              )}
+            </Popover.Button>
 
-              <Transition
-                as={Fragment}
-                enter="transition ease-out duration-200"
-                enterFrom="opacity-0 translate-y-2 scale-95"
-                enterTo="opacity-100 translate-y-0 scale-100"
-                leave="transition ease-in duration-150"
-                leaveFrom="opacity-100 translate-y-0 scale-100"
-                leaveTo="opacity-0 translate-y-2 scale-95"
-              >
-                <Popover.Panel className="absolute bottom-14 md:bottom-16 right-0 w-64 origin-bottom-right rounded-xl bg-white dark:bg-zinc-800 shadow-xl ring-1 ring-black dark:ring-zinc-700 ring-opacity-5 focus:outline-none">
-                  <div className="p-4">
-                    <div className="flex items-center gap-3 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-700">
-                      <img src="/logo.png" alt="Alveo" className="h-8 w-auto dark:hidden" />
-                      <img src="/wlogo.png" alt="Alveo" className="h-8 w-auto hidden dark:block" />
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-zinc-900 dark:text-white">
-                          Alveo
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                            v{packageJson.version}
-                          </p>
-                          <a
-                            href="https://docs.alveo.app"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
-                            title="Support Alveo"
-                          >
-                            <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <a
-                        href="https://docs.alveo.app"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
-                      >
-                        <IconBook className="w-4 h-4 text-zinc-500" />
-                        <span className="text-sm">Documentation</span>
-                      </a>
-                      <a
-                        href="https://github.com/hrrvsz"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
-                      >
-                        <IconBrandGithub className="w-4 h-4 text-zinc-500" />
-                        <span className="text-sm">GitHub</span>
-                      </a>
-                      {EZ_BUGS_ENABLED && isLoggedIn ? (
-                        <button
-                          onClick={() => { resetBugForm(); setShowBugReport(true); }}
-                          className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full"
-                        >
-                          <IconBug className="w-4 h-4 text-zinc-500" />
-                          <span className="text-sm">Report a Bug</span>
-                        </button>
-                      ) : (
-                        <a
-                          href="https://discord.gg/alveo"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
-                        >
-                          <IconBug className="w-4 h-4 text-zinc-500" />
-                          <span className="text-sm">Bug Reports</span>
-                        </a>
-                      )}
-                      <a
-                        href="https://discord.gg/alveo"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
-                      >
-                        <IconBrandDiscord className="w-4 h-4 text-zinc-500" />
-                        <span className="text-sm">Community</span>
-                      </a>
-                      <button
-                        onClick={() => setShowChangelog(true)}
-                        className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full"
-                      >
-                        <IconHistory className="w-4 h-4 text-zinc-500" />
-                        <span className="text-sm">Changelog</span>
-                      </button>
-                    </div>
-
-                    <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
-                      <button
-                        onClick={() => setShowCopyright(true)}
-                        className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-500 dark:text-zinc-400 w-full"
-                      >
-                        <IconCopyright className="w-4 h-4" />
-                        <span className="text-xs">Copyright Notices</span>
-                      </button>
-                    </div>
+        <Transition
+          as={Fragment}
+          enter="transition ease-out duration-200"
+          enterFrom="opacity-0 translate-y-2 scale-95"
+          enterTo="opacity-100 translate-y-0 scale-100"
+          leave="transition ease-in duration-150"
+          leaveFrom="opacity-100 translate-y-0 scale-100"
+          leaveTo="opacity-0 translate-y-2 scale-95"
+        >
+          <Popover.Panel className="absolute bottom-14 md:bottom-16 right-0 w-64 origin-bottom-right rounded-xl bg-white dark:bg-zinc-800 shadow-xl ring-1 ring-black dark:ring-zinc-700 ring-opacity-5 focus:outline-none">
+            <div className="p-4">
+              <div className="flex items-center gap-3 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-700">
+                <img src="/logo.png" alt="Firefli" className="h-8 w-auto dark:hidden" />
+				<img src="/wlogo.png" alt="Firefli" className="h-8 w-auto hidden dark:block" />
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Firefli
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      v{packageJson.version}
+                    </p>
+                    <a
+                      href="https://buymeacoffee.com/teamfirefli"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                      title="Buy us a coffee"
+                    >
+                      <IconCoffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
+                    </a>
                   </div>
-                </Popover.Panel>
-              </Transition>
-            </>
-          )}
-        </Popover>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <a
+                  href="https://docs.firefli.net"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
+                >
+                  <IconBook className="w-4 h-4 text-zinc-500" />
+                  <span className="text-sm">Documentation</span>
+                </a>
+                <a
+                  href="https://github.com/TeamFirefli/firefli"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
+                >
+                  <IconBrandGithub className="w-4 h-4 text-zinc-500" />
+                  <span className="text-sm">GitHub</span>
+                </a>
+                {EZ_BUGS_ENABLED && isLoggedIn ? (
+                  <button
+                    onClick={() => { resetBugForm(); setShowBugReport(true); }}
+                    className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full"
+                  >
+                    <IconBug className="w-4 h-4 text-zinc-500" />
+                    <span className="text-sm">Report a Bug</span>
+                  </button>
+                ) : (
+                  <a
+                    href="https://feedback.firefli.net/bugs"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
+                  >
+                    <IconBug className="w-4 h-4 text-zinc-500" />
+                    <span className="text-sm">Bug Reports</span>
+                  </a>
+                )}
+                <a
+                  href="https://discord.gg/WtEkchUKqe"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200"
+                >
+                  <IconBrandDiscord className="w-4 h-4 text-zinc-500" />
+                  <span className="text-sm">Community</span>
+                </a>
+                <button
+                  onClick={() => setShowChangelog(true)}
+                  className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-700 dark:text-zinc-200 w-full"
+                >
+                  <IconHistory className="w-4 h-4 text-zinc-500" />
+                  <span className="text-sm">Changelog</span>
+                </button>
+              </div>
+
+              <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
+                <button
+                  onClick={() => setShowCopyright(true)}
+                  className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-500 dark:text-zinc-400 w-full"
+                >
+                  <IconCopyright className="w-4 h-4" />
+                  <span className="text-xs">Copyright Notices</span>
+                </button>
+              </div>
+            </div>
+          </Popover.Panel>
+        </Transition>
+        </>
+        )}
+      </Popover>
       )}
 
       <Transition appear show={showBugReport} as={Fragment}>
@@ -597,12 +496,13 @@ const HelpWidget = ({
                     Copyright Notices
                   </Dialog.Title>
                   <div className="mt-4 space-y-4">
+
                     <div>
                       <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
-                        Alveo features, enhancements, and modifications:
+                        Firefli features, enhancements, and modifications:
                       </h3>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Copyright © 2026 Alveo. All rights reserved.
+                        Copyright © 2026 Firefli. All rights reserved.
                       </p>
                     </div>
 
@@ -623,6 +523,7 @@ const HelpWidget = ({
                         Copyright © 2022 Tovy. All rights reserved.
                       </p>
                     </div>
+
                   </div>
 
                   <div className="mt-6">
@@ -719,7 +620,7 @@ const HelpWidget = ({
 
                   <div className="mt-6 flex justify-between items-center">
                     <a
-                      href="https://discord.gg/alveo"
+                      href="https://feedback.firefli.net/changelog"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-sm text-zinc-600 dark:text-zinc-300 hover:underline"
