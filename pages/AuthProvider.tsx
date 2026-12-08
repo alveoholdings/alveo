@@ -10,6 +10,8 @@ const INTERCOM_APP_ID = process.env.NEXT_PUBLIC_INTERCOM_APP_ID;
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST;
 
+const PUBLIC_PATHS = ['/login', '/terms', '/privacy'];
+
 export default function AuthProvider({
 	loading,
 	setLoading,
@@ -23,9 +25,9 @@ export default function AuthProvider({
 	const posthogRef = useRef<any>(null);
 
 	useEffect(() => {
-		const isLoginPage = Router.pathname === '/login';
+		const isPublicPage = PUBLIC_PATHS.includes(Router.pathname);
 
-		if (isLoginPage) {
+		if (isPublicPage) {
 			setLoading(false);
 			return;
 		}
@@ -57,7 +59,7 @@ export default function AuthProvider({
 		};
 
 		checkLogin();
-	}, [setLoading, setLogin]);
+	}, [Router.pathname, setLoading, setLogin]);
 
 	useEffect(() => {
 		if (!POSTHOG_KEY) return;
@@ -73,7 +75,7 @@ export default function AuthProvider({
 	}, []);
 
 	useEffect(() => {
-		const isWelcomeOrLogin = Router.pathname === '/welcome' || Router.pathname === '/login';
+		const isWelcomeOrPublic = Router.pathname === '/welcome' || PUBLIC_PATHS.includes(Router.pathname);
 
 		if (INTERCOM_APP_ID) {
 			const injectIntercom = () => {
@@ -94,7 +96,7 @@ export default function AuthProvider({
 						return;
 					}
 
-					if (isWelcomeOrLogin || !login) {
+					if (isWelcomeOrPublic || !login) {
 						const bootGuest = () => {
 							try {
 								(window as any).Intercom('boot', { app_id: INTERCOM_APP_ID });
@@ -114,7 +116,6 @@ export default function AuthProvider({
 				}
 			})();
 		}
-
 	}, [Router.pathname, login, workspace]);
 
 	return <></>;
