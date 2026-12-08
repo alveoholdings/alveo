@@ -10,10 +10,16 @@ import axios from "axios";
 import Input from "@/components/input";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
-import { Dialog } from "@headlessui/react";
-import { IconX } from "@tabler/icons-react";
 import { OAuthAvailable } from "@/hooks/useOAuth";
 import toast from "react-hot-toast";
+
+// ==========================================
+// KONFIGURACJA LOGOWANIA
+// true  = od razu tylko przycisk Roblox OAuth (bez formularza hasła i bez "skakania")
+// false = standardowe zachowanie zależne od ustawień API (OAuthAvailable)
+const FORCE_ROBLOX_ONLY = true;
+// ==========================================
+
 type LoginForm = { username: string; password: string };
 type SignupForm = {
   username: string;
@@ -23,7 +29,11 @@ type SignupForm = {
 
 const Login: NextPage = () => {
   const [login, setLogin] = useRecoilState(loginState);
-  const { isAvailable: isOAuth, oauthOnly } = OAuthAvailable();
+  const { isAvailable: hookIsOAuth, oauthOnly: hookOauthOnly } = OAuthAvailable();
+
+  const isOAuth = FORCE_ROBLOX_ONLY ? true : hookIsOAuth;
+  const oauthOnly = FORCE_ROBLOX_ONLY ? true : hookOauthOnly;
+
   const router = useRouter();
 
   const loginMethods = useForm<LoginForm>();
@@ -49,7 +59,6 @@ const Login: NextPage = () => {
     null
   );
   const [showPassword, setShowPassword] = useState(false);
-  const [showCopyright, setShowCopyright] = useState(false);
   const [suspendedMessage, setSuspendedMessage] = useState<string | null>(null);
   const [usernameCheckLoading, setUsernameCheckLoading] = useState(false);
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(
@@ -77,36 +86,41 @@ const Login: NextPage = () => {
 
     const error = router.query.error as string;
     if (error) {
-      let message = 'An error occurred during login.';
+      let message = "An error occurred during login.";
       let isSuspended = false;
       switch (error) {
-        case 'access_denied':
-          message = 'Access denied. Your account has been blocked from accessing this system.';
+        case "access_denied":
+          message =
+            "Access denied. Your account has been blocked from accessing this system.";
           isSuspended = true;
           break;
-        case 'oauth_error':
-          message = 'OAuth authentication failed. Please try again.';
+        case "oauth_error":
+          message = "OAuth authentication failed. Please try again.";
           break;
-        case 'missing_params':
-          message = 'Missing required authentication parameters.';
+        case "missing_params":
+          message = "Missing required authentication parameters.";
           break;
-        case 'state_mismatch':
-          message = 'Security verification failed. Please try logging in again.';
+        case "state_mismatch":
+          message =
+            "Security verification failed. Please try logging in again.";
           break;
-        case 'config_error':
-          message = 'Server configuration error. Please contact an administrator.';
+        case "config_error":
+          message =
+            "Server configuration error. Please contact an administrator.";
           break;
-        case 'invalid_user':
-          message = 'Invalid user information received from Roblox.';
+        case "invalid_user":
+          message = "Invalid user information received from Roblox.";
           break;
-        case 'database_error':
-          message = 'Database error during login. Please try again.';
+        case "database_error":
+          message = "Database error during login. Please try again.";
           break;
-        case 'oauth_failed':
-          message = 'OAuth authentication failed. Please check your credentials and try again.';
+        case "oauth_failed":
+          message =
+            "OAuth authentication failed. Please check your credentials and try again.";
           break;
-        case 'account_suspended':
-          message = 'Your account has been suspended. Please contact support for an appeal.';
+        case "account_suspended":
+          message =
+            "Your account has been suspended. Please contact support for an appeal.";
           isSuspended = true;
           break;
       }
@@ -116,17 +130,17 @@ const Login: NextPage = () => {
       } else {
         toast.error(message, {
           duration: 6000,
-          position: 'top-center',
+          position: "top-center",
         });
       }
 
-      router.replace('/login', undefined, { shallow: true });
+      router.replace("/login", undefined, { shallow: true });
     }
   }, [router.isReady, router.query.error]);
 
   useEffect(() => {
     if (!mounted) return;
-    
+
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -157,7 +171,10 @@ const Login: NextPage = () => {
         return;
       }
 
-      const count = Math.max(18, Math.min(42, Math.floor(window.innerWidth / 42)));
+      const count = Math.max(
+        18,
+        Math.min(42, Math.floor(window.innerWidth / 42))
+      );
       fireflies = Array.from({ length: count }, () => ({
         x: Math.random() * window.innerWidth,
         y: Math.random() * window.innerHeight,
@@ -181,7 +198,7 @@ const Login: NextPage = () => {
 
       time += 0.005;
       const dark = isDarkModeRef.current;
-      
+
       if (dark) {
         const bgGrad = ctx.createLinearGradient(0, 0, width, height);
         bgGrad.addColorStop(0, "#0a0a0f");
@@ -200,25 +217,32 @@ const Login: NextPage = () => {
       const waveCount = 4;
       for (let w = 0; w < waveCount; w++) {
         ctx.beginPath();
-        
+
         const waveOffset = w * 0.5;
         const amplitude = 30 + w * 15;
         const frequency = 0.003 + w * 0.001;
         const yBase = height * (0.5 + w * 0.12);
-        
+
         ctx.moveTo(0, height);
-        
+
         for (let x = 0; x <= width; x += 5) {
-          const y = yBase + 
+          const y =
+            yBase +
             Math.sin(x * frequency + time + waveOffset) * amplitude +
-            Math.sin(x * frequency * 2 + time * 1.5 + waveOffset) * (amplitude * 0.5);
+            Math.sin(x * frequency * 2 + time * 1.5 + waveOffset) *
+              (amplitude * 0.5);
           ctx.lineTo(x, y);
         }
         ctx.lineTo(width, height);
         ctx.closePath();
-        const waveGrad = ctx.createLinearGradient(0, yBase - amplitude, width, yBase + amplitude);
+        const waveGrad = ctx.createLinearGradient(
+          0,
+          yBase - amplitude,
+          width,
+          yBase + amplitude
+        );
         const alpha = 0.15 - w * 0.03;
-        
+
         if (dark) {
           waveGrad.addColorStop(0, `rgba(99, 102, 241, ${alpha})`);
           waveGrad.addColorStop(0.5, `rgba(139, 92, 246, ${alpha})`);
@@ -235,7 +259,8 @@ const Login: NextPage = () => {
       if (width >= 1024) {
         fireflies.forEach((firefly, index) => {
           firefly.x += firefly.speedX;
-          firefly.y += firefly.speedY + Math.sin(time * 5 + firefly.phase) * 0.12;
+          firefly.y +=
+            firefly.speedY + Math.sin(time * 5 + firefly.phase) * 0.12;
 
           if (firefly.x - firefly.radius > width) {
             firefly.x = -firefly.radius;
@@ -248,7 +273,8 @@ const Login: NextPage = () => {
             firefly.y = 0;
           }
 
-          const pulse = 0.65 + Math.sin(time * 8 + firefly.phase + index * 0.35) * 0.35;
+          const pulse =
+            0.65 + Math.sin(time * 8 + firefly.phase + index * 0.35) * 0.35;
           const alpha = firefly.glow * pulse;
           const glowRadius = firefly.radius * 5.5;
 
@@ -273,9 +299,9 @@ const Login: NextPage = () => {
       canvas.height = window.innerHeight;
       buildFireflies();
     };
-    
+
     window.addEventListener("resize", resize);
-    
+
     return () => {
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(animationId);
@@ -352,7 +378,8 @@ const Login: NextPage = () => {
       } catch (e: any) {
         setLoading(false);
         if (e.response.status === 403) {
-          const msg = e.response?.data?.error || 'Your account has been suspended.';
+          const msg =
+            e.response?.data?.error || "Your account has been suspended.";
           setSuspendedMessage(msg);
           return;
         }
@@ -364,7 +391,6 @@ const Login: NextPage = () => {
           return;
         }
         if (e.response.status === 401) {
-          // Only set error on password
           setErrLogin("password", {
             type: "custom",
             message: e.response.data.error,
@@ -416,7 +442,6 @@ const Login: NextPage = () => {
     setLoading(true);
     setVerificationError(null);
     try {
-      // Start signup (get verification code)
       const { data } = await axios.post("/api/auth/signup/start", { username });
       setVerificationCode(data.code);
       setSignupStep(2);
@@ -452,38 +477,6 @@ const Login: NextPage = () => {
     }
   };
 
-  const StepButtons = ({
-    backStep,
-    forwardLabel,
-    onForward,
-  }: {
-    backStep?: () => void;
-    forwardLabel: string;
-    onForward: () => void;
-  }) => (
-    <div className="flex gap-4">
-      {backStep && (
-        <Button
-          onPress={backStep}
-          type="button"
-          classoverride="flex-1"
-          loading={loading}
-          disabled={loading}
-        >
-          Back
-        </Button>
-      )}
-      <Button
-        onPress={onForward}
-        classoverride="flex-1"
-        loading={loading}
-        disabled={loading}
-      >
-        {forwardLabel}
-      </Button>
-    </div>
-  );
-
   return (
     <div className="relative min-h-screen overflow-x-hidden">
       <canvas
@@ -491,7 +484,10 @@ const Login: NextPage = () => {
         className="absolute inset-0 w-full h-full"
         style={{ zIndex: 0 }}
       />
-      <div className="relative min-h-screen px-4 py-6 sm:px-6" style={{ zIndex: 1 }}>
+      <div
+        className="relative min-h-screen px-4 py-6 sm:px-6"
+        style={{ zIndex: 1 }}
+      >
         <div className="pointer-events-none absolute left-10 top-8 hidden lg:block">
           <img
             src="/wlogo.svg"
@@ -506,426 +502,31 @@ const Login: NextPage = () => {
                 <ThemeToggle />
               </div>
               <div className="w-full lg:my-auto">
-              <div className="mb-3 sm:mb-4 flex justify-center">
-                <img
-                  src="/logo.svg"
-                  alt="Firefli logo"
-                  className="h-7 w-auto sm:h-12"
-                />
-              </div>
-              {suspendedMessage && (
-                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/30">
-                  <p className="text-center text-sm font-medium text-red-800 dark:text-red-200">
-                    {suspendedMessage}
-                  </p>
+                <div className="mb-3 sm:mb-4 flex justify-center">
+                  <img
+                    src="/logo.svg"
+                    alt="Firefli logo"
+                    className="h-7 w-auto sm:h-12"
+                  />
                 </div>
-              )}
+                {suspendedMessage && (
+                  <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/30">
+                    <p className="text-center text-sm font-medium text-red-800 dark:text-red-200">
+                      {suspendedMessage}
+                    </p>
+                  </div>
+                )}
 
-              <div className="mb-3 sm:mb-6 flex justify-center space-x-8">
-                {["login", ...(oauthOnly ? [] : ["signup"])].map((m) => {
-                  const isActive = mode === m;
-                  const activeClass =
-                    theme === "dark"
-                      ? "border-b-2 border-blue-600 text-blue-600"
-                      : "border-b-2 border-pink-500 text-pink-500";
-                  return (
-                    <button
-                      key={m}
-                      onClick={() => setMode(m as any)}
-                      className={`pb-2 font-semibold text-lg ${
-                        isActive ? activeClass : "text-zinc-500"
-                      }`}
-                      type="button"
-                      disabled={loading}
-                    >
-                      {m === "login" ? "Login" : "Sign Up"}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {mode === "login" && (
-                <>
-                  <p className="mb-1 sm:mb-2 font-bold text-xl sm:text-3xl text-zinc-700 dark:text-white">
-                    👋 Welcome to Alveo
-                  </p>
-                  <p className="mb-3 sm:mb-6 text-md text-zinc-600 dark:text-zinc-300">
-                    Login to your account to continue
-                  </p>
-
-                  {!oauthOnly && (
-                    <FormProvider {...loginMethods}>
-                      <form
-                        onSubmit={submitLogin(onSubmitLogin)}
-                        className="mb-4 sm:mb-6 space-y-3 sm:space-y-5"
-                        noValidate
-                      >
-                        <Input
-                          label="Username"
-                          placeholder="Username"
-                          id="username"
-                          {...regLogin("username", {
-                            required: "This field is required",
-                          })}
-                        />
-                        <Input
-                          label="Password"
-                          placeholder="Password"
-                          type={showPassword ? "text" : "password"}
-                          id="password"
-                          {...regLogin("password", {
-                            required: "This field is required",
-                          })}
-                        />
-                        <div className="mb-1 sm:mb-2 flex items-center">
-                          <input
-                            id="show-password"
-                            type="checkbox"
-                            checked={showPassword}
-                            onChange={() => setShowPassword((v) => !v)}
-                            className="mr-2 rounded-md border-gray-300 transition focus:border-primary focus:ring-primary"
-                          />
-                          <label
-                            htmlFor="show-password"
-                            className="select-none text-sm text-zinc-600 dark:text-zinc-300"
-                          >
-                            Show password
-                          </label>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <Link
-                              href="/forgot-password"
-                              className="text-sm text-blue-600 hover:underline"
-                            >
-                              Forgot password?
-                            </Link>
-                            <Button
-                              type="submit"
-                              classoverride="rounded-lg px-6 py-2 text-sm"
-                              loading={loading}
-                              disabled={loading}
-                            >
-                              Login
-                            </Button>
-                          </div>
-
-                          {isOAuth && (
-                            <>
-                              <div className="text-center">
-                                <div className="relative">
-                                  <div className="absolute inset-0 flex items-center">
-                                    <span className="w-full border-t border-zinc-300 dark:border-zinc-600" />
-                                  </div>
-                                  <div className="relative flex justify-center text-xs uppercase">
-                                    <span className="bg-white px-2 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400">
-                                      Or
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="w-full">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    (window.location.href = "/api/auth/roblox/start")
-                                  }
-                                  disabled={loading}
-                                  className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                                >
-                                  <img
-                                    src="/roblox.svg"
-                                    alt="Roblox"
-                                    className="mr-2 h-5 w-5 invert dark:invert-0"
-                                  />
-                                  Continue with Roblox
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      </form>
-                    </FormProvider>
-                  )}
-
-                  {isOAuth && oauthOnly && (
-                    <div className="space-y-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          (window.location.href = "/api/auth/roblox/start")
-                        }
-                        disabled={loading}
-                        className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                      >
-                        <img
-                          src="/roblox.svg"
-                          alt="Roblox"
-                          className="mr-2 h-5 w-5 invert dark:invert-0"
-                        />
-                        Continue with Roblox
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {mode === "signup" && (
-                <>
-                  {signupStep === 0 && (
-                    <>
-                      <p className="mb-2 font-bold text-xl sm:text-3xl text-zinc-700 dark:text-white">
-                        🔨 Create an account
-                      </p>
-                      <p className="mb-6 text-md text-zinc-600 dark:text-zinc-300">
-                        Create a new account for Firefli
-                      </p>
-
-                      {!oauthOnly && (
-                        <FormProvider {...signupMethods}>
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              setSignupStep(1);
-                            }}
-                            className="mb-6 space-y-5"
-                            noValidate
-                          >
-                            <Input
-                              label="Username"
-                              placeholder="Username"
-                              id="signup-username"
-                              {...regSignup("username", {
-                                required: "This field is required",
-                                onChange: (e) => {
-                                  regSignup("username").onChange(e);
-                                  onUsernameChange(e.target.value);
-                                },
-                              })}
-                            />
-                            {usernameCheckLoading && (
-                              <p className="mt-1 text-sm text-blue-500">
-                                Checking username...
-                              </p>
-                            )}
-                            {!usernameCheckLoading && usernameAvailable === true && (
-                              <p className="mt-1 text-sm text-green-500">
-                                ✓ User signup is available
-                              </p>
-                            )}
-                            <div className="flex justify-end">
-                              <Button
-                                type="submit"
-                                loading={loading}
-                                disabled={
-                                  loading ||
-                                  usernameCheckLoading ||
-                                  usernameAvailable !== true ||
-                                  !!signupMethods.formState.errors.username
-                                }
-                              >
-                                Continue
-                              </Button>
-                            </div>
-                          </form>
-                        </FormProvider>
-                      )}
-
-                      {isOAuth && (
-                        <>
-                          {!oauthOnly && (
-                            <div className="mt-4">
-                              <div className="relative">
-                                <div className="absolute inset-0 flex items-center">
-                                  <span className="w-full border-t border-zinc-300 dark:border-zinc-600" />
-                                </div>
-                                <div className="relative flex justify-center text-xs uppercase">
-                                  <span className="bg-white px-2 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400">
-                                    Or
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="mt-4">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                (window.location.href = "/api/auth/roblox/start")
-                              }
-                              disabled={loading}
-                              className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                            >
-                              <img
-                                src="/roblox.svg"
-                                alt="Roblox"
-                                className="mr-2 h-5 w-5 invert dark:invert-0"
-                              />
-                              Sign up with Roblox
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </>
-                  )}
-
-                  {signupStep === 1 && (
-                    <>
-                      <p className="mb-2 font-bold text-xl sm:text-3xl text-zinc-700 dark:text-white">
-                        🔒 Set a password
-                      </p>
-                      <p className="mb-6 text-md text-zinc-600 dark:text-zinc-300">
-                        Choose a password for your new account
-                      </p>
-
-                      <FormProvider {...signupMethods}>
-                        <form
-                          onSubmit={submitSignup(onSubmitSignup)}
-                          className="mb-6 space-y-5"
-                          noValidate
-                        >
-                          <Input
-                            label="Password"
-                            placeholder="Password"
-                            type="password"
-                            id="signup-password"
-                            {...regSignup("password", {
-                              required: "Password is required",
-                              minLength: {
-                                value: 7,
-                                message: "Password must be at least 7 characters",
-                              },
-                              pattern: {
-                                value: /^(?=.*[0-9!@#$%^&*])/,
-                                message:
-                                  "Password must contain at least one number or special character",
-                              },
-                            })}
-                          />
-                          <Input
-                            label="Verify password"
-                            placeholder="Verify Password"
-                            type="password"
-                            id="signup-verify-password"
-                            {...regSignup("verifypassword", {
-                              required: "Please verify your password",
-                              validate: (value) =>
-                                value === getSignupValues("password") ||
-                                "Passwords must match",
-                            })}
-                          />
-                          <div className="flex justify-between gap-2">
-                            <Button
-                              type="button"
-                              classoverride="flex-1 rounded-md px-3 py-1 text-sm"
-                              onPress={() => setSignupStep(0)}
-                              disabled={loading}
-                            >
-                              Back
-                            </Button>
-                            <Button
-                              type="submit"
-                              classoverride="flex-1 rounded-md px-3 py-1 text-sm"
-                              loading={loading}
-                              disabled={loading}
-                            >
-                              Continue
-                            </Button>
-                          </div>
-
-                          {isOAuth && (
-                            <>
-                              <div className="mt-4">
-                                <div className="relative">
-                                  <div className="absolute inset-0 flex items-center">
-                                    <span className="w-full border-t border-zinc-300 dark:border-zinc-600" />
-                                  </div>
-                                  <div className="relative flex justify-center text-xs uppercase">
-                                    <span className="bg-white px-2 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400">
-                                      Or
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-</>
-                          )}
-                          
-
-                          <div className="mt-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                            <strong>Don't share your password.</strong>
-                            <br />
-                            <span>
-                              Do not use the same password as your Roblox account.
-                            </span>
-                          </div>
-                        </form>
-                      </FormProvider>
-                    </>
-                  )}
-
-                  {signupStep === 2 && (
-                    <>
-                      <p className="mb-2 font-bold text-xl sm:text-3xl dark:text-white">
-                        Verify your account
-                      </p>
-                      <p className="mb-6 text-md text-zinc-600 dark:text-zinc-300">
-                        Paste this code into your Roblox profile bio:
-                      </p>
-                      <p className="mb-4 select-all rounded bg-zinc-700 py-3 text-center font-mono text-white">
-                        {verificationCode}
-                      </p>
-                      <div className="mb-4 space-y-1 text-sm text-zinc-500 dark:text-zinc-400">
-                        <p>• Go to your Roblox profile</p>
-                        <p>• Click "Edit Profile"</p>
-                        <p>• Paste the code above into your Bio/About section</p>
-                        <p>• Save your profile and click "Verify" below</p>
-                      </div>
-                      {verificationError && (
-                        <p className="mb-4 text-center font-semibold text-red-500">
-                          {verificationError}
-                        </p>
-                      )}
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          classoverride="flex-1"
-                          onPress={() => setSignupStep(1)}
-                          disabled={loading}
-                        >
-                          Back
-                        </Button>
-                        <Button
-                          classoverride="flex-1"
-                          loading={loading}
-                          disabled={loading}
-                          onPress={onVerifyAgain}
-                        >
-                          Verify
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="fixed bottom-4 left-4 z-40">
-          <Link
-            href="/terms"
-            className="inline-flex items-center rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition"
-          >
-            Terms of Service
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default Login;
+                {!oauthOnly && (
+                  <div className="mb-3 sm:mb-6 flex justify-center space-x-8">
+                    {["login", "signup"].map((m) => {
+                      const isActive = mode === m;
+                      const activeClass =
+                        theme === "dark"
+                          ? "border-b-2 border-blue-600 text-blue-600"
+                          : "border-b-2 border-pink-500 text-pink-500";
+                      return (
+                        <button
+                          key={m}
+                          onClick={() => setMode(m as any)}
+                          className={
