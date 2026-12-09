@@ -1,4 +1,5 @@
 const DISCORD_API = "https://discord.com/api/v10";
+const CALENDAR_EMOJI = "<:calendar:1566064197102604328>";
 
 export interface SessionSlot {
   username?: string | null;
@@ -7,11 +8,14 @@ export interface SessionSlot {
 
 export interface SessionEmbedData {
   title: string;
-  dateLabel: string;
+  sessionKindLabel?: string;
+  startDate: Date;
+  endDate?: Date | null;
   badges?: string[];
   sessionTag?: string | null;
   hostSlot1?: SessionSlot | null;
   coHostSlot1?: SessionSlot | null;
+  mentionRoleId?: string | null;
 }
 
 function getBotToken(): string {
@@ -20,6 +24,20 @@ function getBotToken(): string {
     throw new Error("Missing DISCORD_BOT_TOKEN environment variable");
   }
   return token;
+}
+
+function formatSentTimestamp(now: Date = new Date()): string {
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const hours = pad2(now.getHours());
+  const minutes = pad2(now.getMinutes());
+  return `${year} ${month} ${day} ${hours}:${minutes}`;
+}
+
+function toDiscordUnix(date: Date): number {
+  return Math.floor(date.getTime() / 1000);
 }
 
 export async function deleteDiscordMsg(
@@ -55,38 +73,56 @@ export async function sendSessionEmbed(
   }
 
   const token = getBotToken();
+  const hostName = session.hostSlot1?.username?.trim();
+  const coHostName = session.coHostSlot1?.username?.trim();
 
-  const hostText = session.hostSlot1?.username?.trim()
-    ? `**${session.hostSlot1.username.trim()}**`
-    : "Unclaimed";
+  const kindLabel = (session.sessionKindLabel || "Training").trim();
+  const kindLower = kindLabel.toLowerCase();
+  const headerTitle = session.title?.trim()
+    ? `${CALENDAR_EMOJI} **${session.title.trim()}**`
+    : `${CALENDAR_EMOJI} **${kindLabel} Session has been planned**`;
 
-  const coHostText = session.coHostSlot1?.username?.trim()
-    ? `**${session.coHostSlot1.username.trim()}**`
-    : "Unclaimed";
-
-  const fields: Array<{ name: string; value: string; inline: boolean }> = [
-    { name: "Host — Slot 1", value: hostText, inline: true },
-    { name: "Co-Host — Slot 1", value: coHostText, inline: true },
+  const startUnix = toDiscordUnix(new Date(session.startDate));
+  const lines: string[] = [
+    headerTitle,
+    "",
+    `A ${kindLower} session has been planned.`,
+    "> More information can be found below",
+    "",
   ];
 
+  if (hostName) {
+    lines.push(`Host: **${hostName}**`);
+  }
+
+  if (coHostName) {
+    lines.push(`Co-Host: **${coHostName}**`);
+  }
+
+  lines.push(`Starting Time: <t:${startUnix}:F> <t:${startUnix}:R>`);
+
+  if (session.endDate && !Number.isNaN(new Date(session.endDate).getTime())) {
+    const endUnix = toDiscordUnix(new Date(session.endDate));
+    lines.push(`End Time: <t:${endUnix}:F> <t:${endUnix}:R>`);
+  }
+
   if (session.sessionTag?.trim()) {
-    fields.push({
-      name: "Session Tag",
-      value: session.sessionTag.trim(),
-      inline: false,
-    });
+    lines.push(`Tag: **${session.sessionTag.trim()}**`);
   }
 
   if (session.badges?.length) {
     const cleanBadges = session.badges.map((b) => b.trim()).filter(Boolean);
     if (cleanBadges.length > 0) {
-      fields.push({
-        name: "Status",
-        value: cleanBadges.join(" • "),
-        inline: false,
-      });
+      lines.push(`Status: ${cleanBadges.join(" • ")}`);
     }
   }
+
+  lines.push("", `-# Sent: ${formatSentTimestamp(new Date())}`);
+
+  const description = lines.join("\n").slice(0, 4096);
+  const content = session.mentionRoleId?.trim()
+    ? `<@&${session.mentionRoleId.trim()}>`
+    : undefined;
 
   const res = await fetch(
     `${DISCORD_API}/channels/${cleanChannelId}/messages`,
@@ -97,12 +133,14 @@ export async function sendSessionEmbed(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        content,
+        allowed_mentions: content
+          ? { roles: [session.mentionRoleId!.trim()] }
+          : { parse: [] },
         embeds: [
           {
-            title: (session.title || "Training Session").slice(0, 256),
-            description: `🕒 ${session.dateLabel}`.slice(0, 4096),
-            color: 0x2563eb,
-            fields,
+            description,
+            color: 0x3b82f6,
           },
         ],
       }),
@@ -127,7 +165,29 @@ export async function refreshSessionDiscordEmbed(params: {
   previousChannelId?: string | null;
   previousMessageId?: string | null;
   session: SessionEmbedData;
-}): Promise<string> {
+}): Promise<string | null> {
+  const hasHost = Boolean(params.session.hostSlot1?.username?.trim());
+
+  if (!hasHost) {
+    if (params.previousMessageId) {
+      try {
+        await deleteDiscordMsg(
+          params.previousChannelId || params.channelId,
+          params.previousMessageId
+        );
+        console.log(
+          `[DiscordEmbed] Removed embed ${params.previousMessageId} because session has no host`
+        );
+      } catch (err) {
+        console.warn(
+          `[DiscordEmbed] Failed to delete embed ${params.previousMessageId} on unclaim/no-host:`,
+          err
+        );
+      }
+    }
+    return null;
+  }
+
   if (params.previousMessageId) {
     try {
       await deleteDiscordMsg(
