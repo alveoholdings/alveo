@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/utils/database";
 import { withPermissionCheck } from "@/utils/permissionsManager";
+import { refreshSessionDiscordEmbed } from "@/lib/sessionEmbed";
 
 type Data = {
   success: boolean;
@@ -14,6 +15,143 @@ export default withPermissionCheck(handler, [
   "sessions_event_manage",
   "sessions_other_manage"
 ]);
+
+function formatSessionDateLabel(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "numeric",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  })
+    .format(date)
+    .replace(",", " at");
+}
+
+async function syncDiscordEmbedForSession(sessionId: string) {
+  const updatedSession = await prisma.session.findUnique({
+    where: { id: sessionId },
+    include: {
+      sessionType: true,
+      sessionTag: true,
+      owner: true,
+      users: {
+        where: {
+          archived: { not: true },
+        },
+        include: {
+          user: true,
+        },
+      },
+    },
+  });
+
+  if (!updatedSession || !updatedSession.discordMessageId) return;
+
+  const channelId =
+    updatedSession.discordChannelId || process.env.DISCORD_SESSION_CHANNEL_ID;
+  if (!channelId) return;
+
+  const slotsConfig: any[] = Array.isArray((updatedSession.sessionType as any)?.slots)
+    ? (updatedSession.sessionType as any).slots
+    : [];
+
+  const primaryHostSlotDef = slotsConfig.find((s) => s?.hostRole === "primary");
+  const coHostSlotDef = slotsConfig.find(
+    (s) =>
+      s?.id !== primaryHostSlotDef?.id &&
+      (s?.hostRole === "secondary" ||
+        s?.name?.toLowerCase().includes("co-host") ||
+        s?.name?.toLowerCase().includes("cohost"))
+  );
+
+  const primaryAssignment = primaryHostSlotDef
+    ? updatedSession.users.find(
+        (u) => u.roleID === primaryHostSlotDef.id && u.slot === 1
+      )
+    : undefined;
+
+  const coHostAssignment = coHostSlotDef
+    ? updatedSession.users.find(
+        (u) => u.roleID === coHostSlotDef.id && u.slot === 1
+      )
+    : undefined;
+
+  const hostUsername = updatedSession.ownerId
+    ? updatedSession.owner?.username ||
+      updatedSession.owner?.displayName ||
+      String(updatedSession.ownerId)
+    : primaryAssignment
+      ? primaryAssignment.user?.username ||
+        primaryAssignment.user?.displayName ||
+        String(primaryAssignment.userid)
+      : null;
+
+  const hostRobloxId = updatedSession.ownerId
+    ? updatedSession.ownerId.toString()
+    : primaryAssignment
+      ? primaryAssignment.userid.toString()
+      : null;
+
+  const title =
+    updatedSession.name ||
+    updatedSession.sessionType?.name ||
+    "Training Session";
+
+  const newMessageId = await refreshSessionDiscordEmbed({
+    channelId,
+    previousChannelId: updatedSession.discordChannelId,
+    previousMessageId: updatedSession.discordMessageId,
+    session: {
+      title,
+      dateLabel: formatSessionDateLabel(new Date(updatedSession.date)),
+      sessionTag: updatedSession.sessionTag?.name ?? null,
+      hostSlot1: hostUsername
+        ? {
+            username: hostUsername,
+            robloxId: hostRobloxId,
+          }
+        : null,
+      coHostSlot1: coHostAssignment
+        ? {
+            username:
+              coHostAssignment.user?.username ||
+              coHostAssignment.user?.displayName ||
+              String(coHostAssignment.userid),
+            robloxId: coHostAssignment.userid.toString(),
+          }
+        : null,
+    },
+  });
+
+  await prisma.session.update({
+    where: { id: updatedSession.id },
+    data: {
+      discordChannelId: channelId,
+      discordMessageId: newMessageId,
+    },
+  });
+}
+
+async function syncDiscordEmbedsForSessions(sessionIds: string[]) {
+  if (!sessionIds.length) return;
+
+  const publishedSessions = await prisma.session.findMany({
+    where: {
+      id: { in: sessionIds },
+      discordMessageId: { not: null },
+    },
+    select: { id: true },
+  });
+
+  if (!publishedSessions.length) return;
+
+  await Promise.allSettled(
+    publishedSessions.map((s) => syncDiscordEmbedForSession(s.id))
+  );
+}
 
 export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
   if (req.method !== "POST") {
@@ -48,6 +186,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
     }
 
     let updatedCount = 0;
+    let affectedSessionIds: string[] = [];
 
     if (updateScope === "single") {
       const updateData: any = {};
@@ -66,6 +205,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
         data: updateData,
       });
       updatedCount = 1;
+      affectedSessionIds = [sid as string];
 
       await prisma.sessionLog.create({
         data: {
@@ -98,6 +238,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
       });
 
       const filteredSessions = sessionsToUpdate.filter(s => new Date(s.date).getDay() === dayOfWeek);
+      affectedSessionIds = filteredSessions.map((s) => s.id);
 
       if (filteredSessions.length > 0) {
         if (newTime) {
@@ -123,7 +264,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
           if (newName !== undefined) updateData.name = newName;
           
           const result = await prisma.session.updateMany({
-            where: { id: { in: filteredSessions.map(s => s.id) } },
+            where: { id: { in: affectedSessionIds } },
             data: updateData,
           });
           updatedCount = result.count;
@@ -170,6 +311,8 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
         },
       });
 
+      affectedSessionIds = sessionsToUpdate.map((s) => s.id);
+
       if (sessionsToUpdate.length > 0) {
         // For future_type scope, date/time is intentionally immutable.
         const updateData: any = {};
@@ -178,7 +321,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
 
         if (Object.keys(updateData).length > 0) {
           const result = await prisma.session.updateMany({
-            where: { id: { in: sessionsToUpdate.map((s) => s.id) } },
+            where: { id: { in: affectedSessionIds } },
             data: updateData,
           });
           updatedCount = result.count;
@@ -208,11 +351,13 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
         });
       }
 
+      const allSessions = await prisma.session.findMany({
+        where: { scheduleId: originalSession.scheduleId },
+      });
+      affectedSessionIds = allSessions.map((s) => s.id);
+
       if (newTime) {
         const [hours, minutes] = newTime.split(":").map(Number);
-        const allSessions = await prisma.session.findMany({
-          where: { scheduleId: originalSession.scheduleId },
-        });
 
         for (const session of allSessions) {
           const sessionDate = new Date(session.date);
@@ -255,6 +400,12 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
           },
         },
       });
+    }
+
+    try {
+      await syncDiscordEmbedsForSessions(affectedSessionIds);
+    } catch (discordError) {
+      console.error("Error syncing Discord embeds after session update:", discordError);
     }
 
     res.status(200).json({ 
