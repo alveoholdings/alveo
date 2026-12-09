@@ -7,51 +7,51 @@ datasource db {
 }
 
 model workspace {
-  groupId             BigInt                     @id @unique
-  groupLogo           String?
-  groupName           String?
-  lastSynced          DateTime?
-  ownerId             BigInt?
-  batchId             Int?
-  adjustments         ActivityAdjustment[]
-  activityHistory     ActivityHistory[]
-  activityResets      ActivityReset[]
-  activitySessions    ActivitySession[]
-  allies              Ally[]
-  policyLinks         PolicyShareableLink[]
-  quotas              Quota[]
-  quotaCompletions    UserQuotaCompletion[]
-  savedViews          SavedView[]
-  sessionTypes        SessionType[]
-  sessionTags         SessionTag[]
-  sessionRoleTemplates SessionRoleTemplate[]
-  sessionRoleCategories SessionRoleCategory[]
-  stickyAnnouncements StickyAnnouncement?
-  apiKey              apiKey[]
-  config              config[]
-  departments         department[]
-  documents           document[]
-  inactivityNotices   inactivityNotice[]
-  ranks               rank[]
-  roles               role[]
-  userBook            userBook[]
-  wallposts           wallPost[]
-  externalServices    workspaceExternalServices?
-  members             workspaceMember[]
-  discordIntegration  DiscordIntegration?
-  bloxlinkIntegration BloxlinkIntegration?
-  gameServers         GameServer[]
-  remoteCommands      RemoteCommand[]
-  playerBans          PlayerBan[]
-  playerReports       PlayerReport[]
-  adminMessageLogs    AdminMessageLog[]
-  recommendations     Recommendation[]
-  notifications        Notification[]
-  moderationCases     ModerationCase[]
-  moderationLogs      ModerationLog[]
-  applicationForms    ApplicationForm[]
+  groupId                BigInt                     @id @unique
+  groupLogo              String?
+  groupName              String?
+  lastSynced             DateTime?
+  ownerId                BigInt?
+  batchId                Int?
+  adjustments            ActivityAdjustment[]
+  activityHistory        ActivityHistory[]
+  activityResets         ActivityReset[]
+  activitySessions       ActivitySession[]
+  allies                 Ally[]
+  policyLinks            PolicyShareableLink[]
+  quotas                 Quota[]
+  quotaCompletions       UserQuotaCompletion[]
+  savedViews             SavedView[]
+  sessionTypes           SessionType[]
+  sessionTags            SessionTag[]
+  sessionRoleTemplates   SessionRoleTemplate[]
+  sessionRoleCategories  SessionRoleCategory[]
+  stickyAnnouncements    StickyAnnouncement?
+  apiKey                 apiKey[]
+  config                 config[]
+  departments            department[]
+  documents              document[]
+  inactivityNotices      inactivityNotice[]
+  ranks                  rank[]
+  roles                  role[]
+  userBook               userBook[]
+  wallposts              wallPost[]
+  externalServices       workspaceExternalServices?
+  members                workspaceMember[]
+  discordIntegration     DiscordIntegration?
+  bloxlinkIntegration    BloxlinkIntegration?
+  gameServers            GameServer[]
+  remoteCommands         RemoteCommand[]
+  playerBans             PlayerBan[]
+  playerReports          PlayerReport[]
+  adminMessageLogs       AdminMessageLog[]
+  recommendations        Recommendation[]
+  notifications          Notification[]
+  moderationCases        ModerationCase[]
+  moderationLogs         ModerationLog[]
+  applicationForms       ApplicationForm[]
   applicationSubmissions ApplicationSubmission[]
-  documentContainers  DocumentContainer[]
+  documentContainers     DocumentContainer[]
 }
 
 model config {
@@ -80,49 +80,49 @@ model thumbnails {
 }
 
 model user {
-  userid                BigInt                 @id @unique
-  isOwner               Boolean?
-  registered            Boolean?
-  picture               String?
-  username              String?
-  displayName           String?
-  birthdayDay           Int?
-  birthdayMonth         Int?
-  banned                Boolean                @default(false)
-  bannedAt              DateTime?
-  bannedBy              String?
-  banReason             String?
-  adjustmentsMade       ActivityAdjustment[]   @relation("AdjustmentActor")
-  adjustmentsReceived   ActivityAdjustment[]   @relation("AdjustmentUser")
-  activityHistory       ActivityHistory[]
-  activityResets        ActivityReset[]
-  activitySessions      ActivitySession[]
-  policyAcknowledgments PolicyAcknowledgment[]
-  createdPolicyLinks    PolicyShareableLink[]
-  roleMembers           RoleMember[]
-  sessions              Session[]
-  sessionLogsAsActor    SessionLog[]           @relation("SessionLogActor")
-  sessionLogsAsTarget   SessionLog[]           @relation("SessionLogTarget")
-  sessionNotes          SessionNote[]
-  allyVisits            allyVisit[]
-  apiKey                apiKey[]
-  documents             document[]
-  inactivityNotices     inactivityNotice[]
-  ranks                 rank[]
-  sessionsRoles         sessionUser[]
-  writtenBooks          userBook[]             @relation("bookAdmin")
-  book                  userBook[]             @relation("bookUser")
-  info                  userInfo?
-  wallPosts             wallPost[]
-  wallPostReactions     wallPostReaction[]
-  managedMembers        workspaceMember[]      @relation("LineManager")
-  workspaceMemberships  workspaceMember[]
-  Ally                  Ally[]                 @relation("AllyTouser")
-  roles                 role[]                 @relation("roleTouser")
-  localViews            SavedView[]            @relation("UserLocalViews")
-  quotaCompletions      UserQuotaCompletion[]  @relation("UserQuotaCompletions")
-  completedQuotas       UserQuotaCompletion[]  @relation("CompletedByUser")
-  notifications         Notification[]
+  userid                      BigInt                 @id @unique
+  isOwner                     Boolean?
+  registered                  Boolean?
+  picture                     String?
+  username                    String?
+  displayName                 String?
+  birthdayDay                 Int?
+  birthdayMonth               Int?
+  banned                      Boolean                @default(false)
+  bannedAt                    DateTime?
+  bannedBy                    String?
+  banReason                   String?
+  adjustmentsMade             ActivityAdjustment[]   @relation("AdjustmentActor")
+  adjustmentsReceived         ActivityAdjustment[]   @relation("AdjustmentUser")
+  activityHistory             ActivityHistory[]
+  activityResets              ActivityReset[]
+  activitySessions            ActivitySession[]
+  policyAcknowledgments       PolicyAcknowledgment[]
+  createdPolicyLinks          PolicyShareableLink[]
+  roleMembers                 RoleMember[]
+  sessions                    Session[]
+  sessionLogsAsActor          SessionLog[]           @relation("SessionLogActor")
+  sessionLogsAsTarget         SessionLog[]           @relation("SessionLogTarget")
+  sessionNotes                SessionNote[]
+  allyVisits                  allyVisit[]
+  apiKey                      apiKey[]
+  documents                   document[]
+  inactivityNotices           inactivityNotice[]
+  ranks                       rank[]
+  sessionsRoles               sessionUser[]
+  writtenBooks                userBook[]             @relation("bookAdmin")
+  book                        userBook[]             @relation("bookUser")
+  info                        userInfo?
+  wallPosts                   wallPost[]
+  wallPostReactions           wallPostReaction[]
+  managedMembers              workspaceMember[]      @relation("LineManager")
+  workspaceMemberships        workspaceMember[]
+  Ally                        Ally[]                 @relation("AllyTouser")
+  roles                       role[]                 @relation("roleTouser")
+  localViews                  SavedView[]            @relation("UserLocalViews")
+  quotaCompletions            UserQuotaCompletion[]  @relation("UserQuotaCompletions")
+  completedQuotas             UserQuotaCompletion[]  @relation("CompletedByUser")
+  notifications               Notification[]
   createdModerationCases      ModerationCase[]       @relation("CreatedModerationCases")
   resolvedModerationCases     ModerationCase[]       @relation("ResolvedModerationCases")
   reportedModerationCases     ModerationCase[]       @relation("ReportedModerationCases")
@@ -152,17 +152,17 @@ model QuotaRole {
 }
 
 model role {
-  id               String        @id @unique @default(uuid()) @db.Uuid
+  id               String              @id @unique @default(uuid()) @db.Uuid
   permissions      String[]
-  isOwnerRole      Boolean?      @default(false)
+  isOwnerRole      Boolean?            @default(false)
   workspaceGroupId BigInt
   name             String
   groupRoles       Int[]
   color            String?
   quotaRoles       QuotaRole[]
   roleMembers      RoleMember[]
-  workspace        workspace     @relation(fields: [workspaceGroupId], references: [groupId])
-  SessionType      SessionType[] @relation("SessionTypeTorole")
+  workspace        workspace           @relation(fields: [workspaceGroupId], references: [groupId])
+  SessionType      SessionType[]       @relation("SessionTypeTorole")
   documents        document[]          @relation("documentTorole")
   members          user[]              @relation("roleTouser")
   containers       DocumentContainer[] @relation("ContainerToRole")
@@ -180,17 +180,17 @@ model RoleMember {
 }
 
 model department {
-  id                String             @id @unique @default(uuid()) @db.Uuid
+  id                String              @id @unique @default(uuid()) @db.Uuid
   name              String
   color             String?
   workspaceGroupId  BigInt
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
   departmentMembers DepartmentMember[]
   quotaDepartments  QuotaDepartment[]
-  workspace         workspace          @relation(fields: [workspaceGroupId], references: [groupId])
-  SessionType       SessionType[]      @relation("SessionTypeTodepartment")
-  documents         document[]         @relation("documentTodepartment")
+  workspace         workspace           @relation(fields: [workspaceGroupId], references: [groupId])
+  SessionType       SessionType[]       @relation("SessionTypeTodepartment")
+  documents         document[]          @relation("documentTodepartment")
   containers        DocumentContainer[] @relation("ContainerToDepartment")
 }
 
@@ -214,15 +214,15 @@ model QuotaDepartment {
 }
 
 model wallPost {
-  id               Int       @id @default(autoincrement())
+  id               Int                @id @default(autoincrement())
   content          String
   image            String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
   workspaceGroupId BigInt
   authorId         BigInt
-  author           user      @relation(fields: [authorId], references: [userid])
-  workspace        workspace @relation(fields: [workspaceGroupId], references: [groupId])
+  author           user               @relation(fields: [authorId], references: [userid])
+  workspace        workspace          @relation(fields: [workspaceGroupId], references: [groupId])
   reactions        wallPostReaction[]
 
   @@index([workspaceGroupId, createdAt(sort: Desc)])
@@ -245,7 +245,7 @@ model wallPostReaction {
 
 model StickyAnnouncement {
   id               Int       @id @default(autoincrement())
-  workspaceGroupId BigInt       @unique
+  workspaceGroupId BigInt    @unique
   title            String
   subtitle         String?
   sections         Json
@@ -368,6 +368,8 @@ model Session {
   scheduleId       String?       @db.Uuid
   sessionTagId     String?       @db.Uuid
   duration         Int           @default(30)
+  discordChannelId String?
+  discordMessageId String?
   archiveEndDate   DateTime?
   archiveStartDate DateTime?
   archived         Boolean?      @default(false)
@@ -451,14 +453,14 @@ model inactivityNotice {
   reviewed         Boolean?  @default(false)
   revoked          Boolean?  @default(false)
   workspaceGroupId BigInt
-  reviewComment      String?
-  createdAt          DateTime  @default(now())
-  approvedAt         DateTime?
-  reviewedByUserId   BigInt?
-  revokedAt          DateTime?
-  revokedByUserId    BigInt?
-  user               user      @relation(fields: [userId], references: [userid])
-  workspace          workspace @relation(fields: [workspaceGroupId], references: [groupId])
+  reviewComment    String?
+  createdAt        DateTime  @default(now())
+  approvedAt       DateTime?
+  reviewedByUserId BigInt?
+  revokedAt        DateTime?
+  revokedByUserId  BigInt?
+  user             user      @relation(fields: [userId], references: [userid])
+  workspace        workspace @relation(fields: [workspaceGroupId], references: [groupId])
 
   @@index([workspaceGroupId, endTime, startTime, approved, reviewed])
   @@index([workspaceGroupId, userId])
@@ -538,17 +540,17 @@ model rank {
 }
 
 model Quota {
-  id               String            @id @default(uuid()) @db.Uuid
-  type             String
-  value            Int?
-  workspaceGroupId BigInt
-  name             String
-  description      String?
-  sessionType      String?
-  completionType   String?           @default("auto") // "auto", "user_complete", "manager_signoff"
-  workspace        workspace         @relation(fields: [workspaceGroupId], references: [groupId])
-  quotaDepartments QuotaDepartment[]
-  quotaRoles       QuotaRole[]
+  id                   String                @id @default(uuid()) @db.Uuid
+  type                 String
+  value                Int?
+  workspaceGroupId     BigInt
+  name                 String
+  description          String?
+  sessionType          String?
+  completionType       String?               @default("auto")
+  workspace            workspace             @relation(fields: [workspaceGroupId], references: [groupId])
+  quotaDepartments     QuotaDepartment[]
+  quotaRoles           QuotaRole[]
   userQuotaCompletions UserQuotaCompletion[]
 }
 
@@ -559,7 +561,7 @@ model UserQuotaCompletion {
   workspaceGroupId BigInt
   completed        Boolean   @default(false)
   completedAt      DateTime?
-  completedBy      BigInt?   // The user who marked it complete (for manager signoff)
+  completedBy      BigInt?
   notes            String?
   archived         Boolean   @default(false)
   archiveCycleId   String    @default("active")
@@ -604,26 +606,26 @@ model allyVisit {
 }
 
 model workspaceMember {
-  workspaceGroupId     BigInt
-  userId               BigInt
-  joinDate             DateTime?
-  birthdayDay          Int?
-  birthdayMonth        Int?
-  discordId            String?
-  isAdmin              Boolean?           @default(false)
-  lineManagerId        BigInt?
-  timezone             String?
-  email                String?
-  introMessage         String?
-  trackId              String?
-  trackName            String?
-  artistName           String?
-  artwork              String?
-  previewUrl           String?
-  departmentMembers    DepartmentMember[]
-  lineManager          user?              @relation("LineManager", fields: [lineManagerId], references: [userid], onDelete: NoAction, onUpdate: NoAction)
-  user                 user               @relation(fields: [userId], references: [userid])
-  workspace            workspace          @relation(fields: [workspaceGroupId], references: [groupId])
+  workspaceGroupId  BigInt
+  userId            BigInt
+  joinDate          DateTime?
+  birthdayDay       Int?
+  birthdayMonth     Int?
+  discordId         String?
+  isAdmin           Boolean?           @default(false)
+  lineManagerId     BigInt?
+  timezone          String?
+  email             String?
+  introMessage      String?
+  trackId           String?
+  trackName         String?
+  artistName        String?
+  artwork           String?
+  previewUrl        String?
+  departmentMembers DepartmentMember[]
+  lineManager       user?              @relation("LineManager", fields: [lineManagerId], references: [userid], onDelete: NoAction, onUpdate: NoAction)
+  user              user               @relation(fields: [userId], references: [userid])
+  workspace         workspace          @relation(fields: [workspaceGroupId], references: [groupId])
 
   @@id([workspaceGroupId, userId])
   @@index([userId])
@@ -653,22 +655,22 @@ model ActivityAdjustment {
 }
 
 model ActivityHistory {
-  id               String    @id @default(uuid()) @db.Uuid
-  userId           BigInt
-  workspaceGroupId BigInt
-  periodStart      DateTime
-  periodEnd        DateTime
-  minutes          Int
-  messages         Int
-  sessionsHosted   Int
-  sessionsSecondaryHosted Int @default(0)
-  sessionsAttended Int
-  idleTime         Int
-  wallPosts        Int       @default(0)
-  quotaProgress    Json
-  createdAt        DateTime  @default(now())
-  user             user      @relation(fields: [userId], references: [userid])
-  workspace        workspace @relation(fields: [workspaceGroupId], references: [groupId])
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  BigInt
+  workspaceGroupId        BigInt
+  periodStart             DateTime
+  periodEnd               DateTime
+  minutes                 Int
+  messages                Int
+  sessionsHosted          Int
+  sessionsSecondaryHosted Int       @default(0)
+  sessionsAttended        Int
+  idleTime                Int
+  wallPosts               Int       @default(0)
+  quotaProgress           Json
+  createdAt               DateTime  @default(now())
+  user                    user      @relation(fields: [userId], references: [userid])
+  workspace               workspace @relation(fields: [workspaceGroupId], references: [groupId])
 
   @@index([userId])
   @@index([workspaceGroupId])
@@ -692,7 +694,7 @@ model ActivityReset {
 
 model workspaceExternalServices {
   id                 Int       @id @default(autoincrement())
-  workspaceGroupId   BigInt       @unique
+  workspaceGroupId   BigInt    @unique
   rankingProvider    String?
   rankingToken       String?
   rankingWorkspaceId String?
@@ -762,22 +764,22 @@ model PolicyShareableLink {
 }
 
 model DiscordIntegration {
-  id               String    @id @default(uuid()) @db.Uuid
-  workspaceGroupId BigInt       @unique
-  botToken         String
-  guildId          String
-  guildName        String?
-  channelId        String
-  channelName      String?
-  birthdayChannelId String?
+  id                  String    @id @default(uuid()) @db.Uuid
+  workspaceGroupId    BigInt    @unique
+  botToken            String
+  guildId             String
+  guildName           String?
+  channelId           String
+  channelName         String?
+  birthdayChannelId   String?
   birthdayChannelName String?
-  enabledEvents    Json      @default("[]")
-  birthdayEnabled  Boolean   @default(false)
+  enabledEvents       Json      @default("[]")
+  birthdayEnabled     Boolean   @default(false)
 
-  embedTitle       String?
-  embedColor       String?
-  embedFooter      String?
-  embedThumbnail   Boolean   @default(true)
+  embedTitle     String?
+  embedColor     String?
+  embedFooter    String?
+  embedThumbnail Boolean @default(true)
 
   promotionEmbedTitle       String?
   promotionEmbedColor       String?
@@ -804,31 +806,31 @@ model DiscordIntegration {
   resignationEmbedDescription String?
   resignationEmbedFooter    String?
 
-  noticeSubmitEmbedTitle    String?
-  noticeSubmitEmbedColor    String?
+  noticeSubmitEmbedTitle       String?
+  noticeSubmitEmbedColor       String?
   noticeSubmitEmbedDescription String?
-  noticeSubmitEmbedFooter   String?
-  noticeApprovalEmbedTitle  String?
-  noticeApprovalEmbedColor  String?
+  noticeSubmitEmbedFooter      String?
+  noticeApprovalEmbedTitle     String?
+  noticeApprovalEmbedColor     String?
   noticeApprovalEmbedDescription String?
-  noticeApprovalEmbedFooter String?
-  noticeDenialEmbedTitle    String?
-  noticeDenialEmbedColor    String?
+  noticeApprovalEmbedFooter    String?
+  noticeDenialEmbedTitle       String?
+  noticeDenialEmbedColor       String?
   noticeDenialEmbedDescription String?
-  noticeDenialEmbedFooter   String?
+  noticeDenialEmbedFooter      String?
 
-  birthdayEmbedTitle        String?
-  birthdayEmbedColor        String?
-  birthdayEmbedDescription  String?
+  birthdayEmbedTitle       String?
+  birthdayEmbedColor       String?
+  birthdayEmbedDescription String?
 
-  isActive         Boolean   @default(true)
-  lastMessageAt    DateTime?
-  errorCount       Int       @default(0)
-  lastError        String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  isActive      Boolean   @default(true)
+  lastMessageAt DateTime?
+  errorCount    Int       @default(0)
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  workspace        workspace @relation(fields: [workspaceGroupId], references: [groupId], onDelete: Cascade)
+  workspace workspace @relation(fields: [workspaceGroupId], references: [groupId], onDelete: Cascade)
 
   @@index([workspaceGroupId])
   @@index([guildId])
@@ -836,23 +838,23 @@ model DiscordIntegration {
 }
 
 model BloxlinkIntegration {
-  id                 String    @id @default(uuid()) @db.Uuid
-  workspaceGroupId   BigInt       @unique
-  apiKey             String
-  discordServerId    String
-  isActive           Boolean   @default(true)
-  notifyPromotion    Boolean   @default(true)
-  notifyDemotion     Boolean   @default(true)
-  notifyWarning      Boolean   @default(true)
-  notifyActivityReview Boolean @default(false)
-  messageTemplate    Json?
-  lastUsed           DateTime?
-  errorCount         Int       @default(0)
-  lastError          String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id                   String    @id @default(uuid()) @db.Uuid
+  workspaceGroupId     BigInt    @unique
+  apiKey               String
+  discordServerId      String
+  isActive             Boolean   @default(true)
+  notifyPromotion      Boolean   @default(true)
+  notifyDemotion       Boolean   @default(true)
+  notifyWarning        Boolean   @default(true)
+  notifyActivityReview Boolean   @default(false)
+  messageTemplate      Json?
+  lastUsed             DateTime?
+  errorCount           Int       @default(0)
+  lastError            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  workspace          workspace @relation(fields: [workspaceGroupId], references: [groupId], onDelete: Cascade)
+  workspace workspace @relation(fields: [workspaceGroupId], references: [groupId], onDelete: Cascade)
 
   @@index([workspaceGroupId])
   @@index([discordServerId])
@@ -945,28 +947,28 @@ model AdminMessageLog {
 }
 
 model Recommendation {
-  id               String                   @id @default(uuid()) @db.Uuid
-  workspaceGroupId BigInt
-  targetUserId     BigInt
-  targetUsername    String
-  targetPicture    String?
-  reason           String
-  status           String                   @default("active")
+  id                  String                  @id @default(uuid()) @db.Uuid
+  workspaceGroupId    BigInt
+  targetUserId        BigInt
+  targetUsername      String
+  targetPicture       String?
+  reason              String
+  status              String                  @default("active")
   recommendedRankId   Int?
   recommendedRankName String?
-  createdById      BigInt
-  createdByName    String?
-  editedById       BigInt?
-  editedByName     String?
-  editedAt         DateTime?
+  createdById         BigInt
+  createdByName       String?
+  editedById          BigInt?
+  editedByName        String?
+  editedAt            DateTime?
   statusChangedById   BigInt?
   statusChangedByName String?
   statusChangedAt     DateTime?
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
-  votes            RecommendationVote[]
-  comments         RecommendationComment[]
-  workspace        workspace                @relation(fields: [workspaceGroupId], references: [groupId])
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  votes               RecommendationVote[]
+  comments            RecommendationComment[]
+  workspace           workspace               @relation(fields: [workspaceGroupId], references: [groupId])
 
   @@index([workspaceGroupId, status])
   @@index([workspaceGroupId, createdAt])
@@ -1088,25 +1090,25 @@ model ModerationLog {
 }
 
 model ApplicationForm {
-  id                   String                  @id @default(uuid()) @db.Uuid
-  workspaceGroupId     BigInt
-  name                 String
-  description          String?
-  enabled              Boolean                 @default(false)
-  passingScore         Int?
-  maxAttempts          Int?
-  cooldownMinutes      Int?
-  requireManualReview  Boolean                 @default(false)
-  allowRetake          Boolean                 @default(true)
-  rankActionEnabled    Boolean                 @default(false)
-  passRankId           BigInt?
-  requiredRankId       BigInt?
-  createdById          BigInt
-  createdAt            DateTime                @default(now())
-  updatedAt            DateTime                @updatedAt
-  workspace            workspace               @relation(fields: [workspaceGroupId], references: [groupId])
-  questions            ApplicationQuestion[]
-  submissions          ApplicationSubmission[]
+  id                  String                  @id @default(uuid()) @db.Uuid
+  workspaceGroupId    BigInt
+  name                String
+  description         String?
+  enabled             Boolean                 @default(false)
+  passingScore        Int?
+  maxAttempts         Int?
+  cooldownMinutes     Int?
+  requireManualReview Boolean                 @default(false)
+  allowRetake         Boolean                 @default(true)
+  rankActionEnabled   Boolean                 @default(false)
+  passRankId          BigInt?
+  requiredRankId      BigInt?
+  createdById         BigInt
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  workspace           workspace               @relation(fields: [workspaceGroupId], references: [groupId])
+  questions           ApplicationQuestion[]
+  submissions         ApplicationSubmission[]
 
   @@index([workspaceGroupId])
   @@index([workspaceGroupId, enabled])
@@ -1130,24 +1132,24 @@ model ApplicationQuestion {
 }
 
 model ApplicationSubmission {
-  id                  String          @id @default(uuid()) @db.Uuid
-  formId              String          @db.Uuid
-  workspaceGroupId    BigInt
-  userId              BigInt
-  username            String?
-  answers             Json
-  score               Int             @default(0)
-  maxScore            Int             @default(0)
-  percentage          Float           @default(0)
-  passed              Boolean         @default(false)
-  status              String          @default("pending_review")
-  markingBreakdown    Json
-  rankActionResult    Json?
-  submittedAt         DateTime        @default(now())
-  reviewedAt          DateTime?
-  reviewedById        BigInt?
-  form                ApplicationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
-  workspace           workspace       @relation(fields: [workspaceGroupId], references: [groupId])
+  id               String          @id @default(uuid()) @db.Uuid
+  formId           String          @db.Uuid
+  workspaceGroupId BigInt
+  userId           BigInt
+  username         String?
+  answers          Json
+  score            Int             @default(0)
+  maxScore         Int             @default(0)
+  percentage       Float           @default(0)
+  passed           Boolean         @default(false)
+  status           String          @default("pending_review")
+  markingBreakdown Json
+  rankActionResult Json?
+  submittedAt      DateTime        @default(now())
+  reviewedAt       DateTime?
+  reviewedById     BigInt?
+  form             ApplicationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  workspace        workspace       @relation(fields: [workspaceGroupId], references: [groupId])
 
   @@index([formId, userId])
   @@index([workspaceGroupId, userId])
