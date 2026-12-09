@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/utils/database";
 import { withPermissionCheck } from "@/utils/permissionsManager";
+import { deleteDiscordMsg } from "@/lib/sessionEmbed";
 
 type Data = {
   success: boolean;
@@ -46,9 +47,16 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
     if (deleteAll && session.scheduleId) {
       const affectedSessions = await prisma.session.findMany({
         where: { scheduleId: session.scheduleId, date: { gte: session.date } },
-        select: { id: true },
+        select: { id: true, discordChannelId: true, discordMessageId: true },
       });
       const affectedIds = affectedSessions.map((s) => s.id);
+
+      await Promise.allSettled(
+        affectedSessions.map((s) =>
+          deleteDiscordMsg(s.discordChannelId, s.discordMessageId)
+        )
+      );
+
       await prisma.sessionUser.deleteMany({ where: { sessionid: { in: affectedIds } } });
       await prisma.session.deleteMany({
         where: {
@@ -64,6 +72,12 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
         await logAudit(Number(req.query.id), Number((req as any).session?.userid), 'session.delete.range', `sessionSchedule:${session.scheduleId}`, { from: session.date.toISOString(), scheduleId: session.scheduleId });
       } catch (e) {}
     } else {
+      try {
+        await deleteDiscordMsg(session.discordChannelId, session.discordMessageId);
+      } catch (discordError) {
+        console.error("Error deleting session Discord embed:", discordError);
+      }
+
       await prisma.sessionUser.deleteMany({ where: { sessionid: sessionId } });
       await prisma.session.delete({
         where: { id: sessionId },
