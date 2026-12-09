@@ -29,20 +29,6 @@ function checkRoleAssignmentRateLimit(req: NextApiRequest, res: NextApiResponse)
   return true;
 }
 
-function formatSessionDateLabel(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "numeric",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  })
-    .format(date)
-    .replace(",", " at");
-}
-
 function resolveChannelIdForSession(updatedSession: any): string | undefined {
   if (updatedSession.discordChannelId?.trim()) {
     return updatedSession.discordChannelId.trim();
@@ -72,6 +58,21 @@ function resolveChannelIdForSession(updatedSession: any): string | undefined {
   return undefined;
 }
 
+function resolveSessionEndDate(updatedSession: any): Date | null {
+  const start = new Date(updatedSession.date);
+  if (Number.isNaN(start.getTime())) return null;
+
+  const durationMinutes = Number(
+    (updatedSession as any).duration ??
+      (updatedSession.sessionType as any)?.duration
+  );
+
+  if (Number.isFinite(durationMinutes) && durationMinutes > 0) {
+    return new Date(start.getTime() + durationMinutes * 60 * 1000);
+  }
+  return null;
+}
+
 async function syncSessionDiscordEmbed(sessionId: string) {
   console.log(`[SessionEmbedSync] Starting sync for session=${sessionId}`);
 
@@ -80,6 +81,7 @@ async function syncSessionDiscordEmbed(sessionId: string) {
     include: {
       sessionType: true,
       sessionTag: true,
+      owner: true,
       users: {
         where: {
           archived: { not: true },
@@ -130,13 +132,34 @@ async function syncSessionDiscordEmbed(sessionId: string) {
       )
     : undefined;
 
+  const hostUsername = updatedSession.ownerId
+    ? updatedSession.owner?.username ||
+      updatedSession.owner?.displayName ||
+      String(updatedSession.ownerId)
+    : primaryAssignment
+      ? primaryAssignment.user?.username ||
+        primaryAssignment.user?.displayName ||
+        String(primaryAssignment.userid)
+      : null;
+
+  const hostRobloxId = updatedSession.ownerId
+    ? updatedSession.ownerId.toString()
+    : primaryAssignment
+      ? primaryAssignment.userid.toString()
+      : null;
+
+  const kindLabel =
+    updatedSession.type ||
+    updatedSession.sessionType?.name ||
+    "Training";
+
   const title =
     updatedSession.name ||
     updatedSession.sessionType?.name ||
-    "Training Session";
+    `${kindLabel} Session has been planned`;
 
   console.log(
-    `[SessionEmbedSync] Sending embed for session=${sessionId} channel=${channelId} prevMsg=${updatedSession.discordMessageId ?? "none"} usersCount=${updatedSession.users.length}`
+    `[SessionEmbedSync] Syncing embed for session=${sessionId} channel=${channelId} host=${hostUsername ?? "none"} prevMsg=${updatedSession.discordMessageId ?? "none"}`
   );
 
   const newMessageId = await refreshSessionDiscordEmbed({
@@ -145,15 +168,14 @@ async function syncSessionDiscordEmbed(sessionId: string) {
     previousMessageId: updatedSession.discordMessageId,
     session: {
       title,
-      dateLabel: formatSessionDateLabel(new Date(updatedSession.date)),
+      sessionKindLabel: kindLabel,
+      startDate: new Date(updatedSession.date),
+      endDate: resolveSessionEndDate(updatedSession),
       sessionTag: updatedSession.sessionTag?.name ?? null,
-      hostSlot1: primaryAssignment
+      hostSlot1: hostUsername
         ? {
-            username:
-              primaryAssignment.user?.username ||
-              primaryAssignment.user?.displayName ||
-              String(primaryAssignment.userid),
-            robloxId: primaryAssignment.userid.toString(),
+            username: hostUsername,
+            robloxId: hostRobloxId,
           }
         : null,
       coHostSlot1: coHostAssignment
@@ -176,9 +198,15 @@ async function syncSessionDiscordEmbed(sessionId: string) {
     },
   });
 
-  console.log(
-    `[SessionEmbedSync] SENT embed messageId=${newMessageId} for session=${sessionId}`
-  );
+  if (newMessageId) {
+    console.log(
+      `[SessionEmbedSync] SENT embed messageId=${newMessageId} for session=${sessionId}`
+    );
+  } else {
+    console.log(
+      `[SessionEmbedSync] REMOVED embed (no host) for session=${sessionId}`
+    );
+  }
 }
 
 type Data = {
