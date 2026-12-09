@@ -1,5 +1,6 @@
 const DISCORD_API = "https://discord.com/api/v10";
 const CALENDAR_EMOJI = "<:calendar:1566064197102604328>";
+const EMBED_COLOR = 0x000e6d;
 const JOIN_GAME_URL =
   "https://www.roblox.com/games/108551519927045/Livo-Trainingszentrum";
 
@@ -30,13 +31,20 @@ function getBotToken(): string {
 }
 
 function formatSentTimestamp(now: Date = new Date()): string {
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  const day = now.getDate();
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
-  const hours = pad2(now.getHours());
-  const minutes = pad2(now.getMinutes());
-  return `${day}.${month}.${year} ${hours}:${minutes}`;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Warsaw",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const get = (type: string) =>
+    parts.find((p) => p.type === type)?.value || "";
+
+  return `${get("day")} ${get("month")} ${get("year")} ${get("hour")}:${get("minute")}`;
 }
 
 function toDiscordUnix(date: Date): number {
@@ -81,14 +89,11 @@ export async function sendSessionEmbed(
 
   const kindLabel = (session.sessionKindLabel || "Training").trim();
   const kindLower = kindLabel.toLowerCase();
-  const headerTitle = session.title?.trim()
-    ? `${CALENDAR_EMOJI} **${session.title.trim()}**`
-    : `${CALENDAR_EMOJI} **${kindLabel} Session has been planned**`;
+  const baseTitle = session.title?.trim() || `${kindLabel} Session`;
+  const embedTitle = `${CALENDAR_EMOJI} ${baseTitle}`.slice(0, 256);
 
   const startUnix = toDiscordUnix(new Date(session.startDate));
   const lines: string[] = [
-    headerTitle,
-    "",
     `A ${kindLower} session has been planned.`,
     "> More information can be found below",
     "",
@@ -120,8 +125,6 @@ export async function sendSessionEmbed(
     }
   }
 
-  lines.push("", `-# ${formatSentTimestamp(new Date())}`);
-
   const description = lines.join("\n").slice(0, 4096);
   const content = session.mentionRoleId?.trim()
     ? `<@&${session.mentionRoleId.trim()}>`
@@ -143,8 +146,12 @@ export async function sendSessionEmbed(
           : { parse: [] },
         embeds: [
           {
+            title: embedTitle,
             description,
-            color: 0x3b82f6,
+            color: EMBED_COLOR,
+            footer: {
+              text: formatSentTimestamp(new Date()),
+            },
           },
         ],
         components: [
