@@ -14,18 +14,28 @@ export interface SessionEmbedData {
   coHostSlot1?: SessionSlot | null;
 }
 
+function getBotToken(): string {
+  const token = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!token) {
+    throw new Error("Missing DISCORD_BOT_TOKEN environment variable");
+  }
+  return token;
+}
+
 export async function deleteDiscordMsg(
   channelId?: string | null,
   messageId?: string | null
-) {
-  const token = process.env.DISCORD_BOT_TOKEN;
-  if (!token || !channelId || !messageId) return;
+): Promise<void> {
+  if (!channelId || !messageId) return;
 
+  const token = getBotToken();
   const res = await fetch(
     `${DISCORD_API}/channels/${channelId}/messages/${messageId}`,
     {
       method: "DELETE",
-      headers: { Authorization: `Bot ${token}` },
+      headers: {
+        Authorization: `Bot ${token}`,
+      },
     }
   );
 
@@ -39,51 +49,65 @@ export async function sendSessionEmbed(
   channelId: string,
   session: SessionEmbedData
 ): Promise<string> {
-  const token = process.env.DISCORD_BOT_TOKEN;
-  if (!token) throw new Error("Missing DISCORD_BOT_TOKEN");
+  const cleanChannelId = channelId?.trim();
+  if (!cleanChannelId) {
+    throw new Error("Missing Discord channelId for sendSessionEmbed");
+  }
 
-  const hostText = session.hostSlot1?.username
-    ? `**${session.hostSlot1.username}**`
+  const token = getBotToken();
+
+  const hostText = session.hostSlot1?.username?.trim()
+    ? `**${session.hostSlot1.username.trim()}**`
     : "Unclaimed";
 
-  const coHostText = session.coHostSlot1?.username
-    ? `**${session.coHostSlot1.username}**`
+  const coHostText = session.coHostSlot1?.username?.trim()
+    ? `**${session.coHostSlot1.username.trim()}**`
     : "Unclaimed";
 
-  const fields = [
+  const fields: Array<{ name: string; value: string; inline: boolean }> = [
     { name: "Host — Slot 1", value: hostText, inline: true },
     { name: "Co-Host — Slot 1", value: coHostText, inline: true },
   ];
 
-  if (session.sessionTag) {
-    fields.push({ name: "Session Tag", value: session.sessionTag, inline: false });
-  }
-
-  if (session.badges?.length) {
+  if (session.sessionTag?.trim()) {
     fields.push({
-      name: "Status",
-      value: session.badges.join(" • "),
+      name: "Session Tag",
+      value: session.sessionTag.trim(),
       inline: false,
     });
   }
 
-  const res = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bot ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      embeds: [
-        {
-          title: session.title,
-          description: `🕒 ${session.dateLabel}`,
-          color: 0x2563eb,
-          fields,
-        },
-      ],
-    }),
-  });
+  if (session.badges?.length) {
+    const cleanBadges = session.badges.map((b) => b.trim()).filter(Boolean);
+    if (cleanBadges.length > 0) {
+      fields.push({
+        name: "Status",
+        value: cleanBadges.join(" • "),
+        inline: false,
+      });
+    }
+  }
+
+  const res = await fetch(
+    `${DISCORD_API}/channels/${cleanChannelId}/messages`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bot ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        embeds: [
+          {
+            title: (session.title || "Training Session").slice(0, 256),
+            description: `🕒 ${session.dateLabel}`.slice(0, 4096),
+            color: 0x2563eb,
+            fields,
+          },
+        ],
+      }),
+    }
+  );
 
   if (!res.ok) {
     const text = await res.text();
@@ -91,7 +115,11 @@ export async function sendSessionEmbed(
   }
 
   const data = await res.json();
-  return String(data.id);
+  const messageId = String(data.id);
+  console.log(
+    `[DiscordEmbed] Sent embed ${messageId} to channel ${cleanChannelId}`
+  );
+  return messageId;
 }
 
 export async function refreshSessionDiscordEmbed(params: {
@@ -100,9 +128,19 @@ export async function refreshSessionDiscordEmbed(params: {
   previousMessageId?: string | null;
   session: SessionEmbedData;
 }): Promise<string> {
-  await deleteDiscordMsg(
-    params.previousChannelId || params.channelId,
-    params.previousMessageId
-  );
+  if (params.previousMessageId) {
+    try {
+      await deleteDiscordMsg(
+        params.previousChannelId || params.channelId,
+        params.previousMessageId
+      );
+    } catch (err) {
+      console.warn(
+        `[DiscordEmbed] Failed to delete previous message ${params.previousMessageId}, continuing to post new embed:`,
+        err
+      );
+    }
+  }
+
   return sendSessionEmbed(params.channelId, params.session);
 }
