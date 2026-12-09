@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/utils/database";
 import { withPermissionCheck } from "@/utils/permissionsManager";
+import { refreshSessionDiscordEmbed } from "@/lib/sessionEmbed";
 
 const roleAssignmentLimits: { [key: string]: { count: number; resetTime: number } } = {};
 function checkRoleAssignmentRateLimit(req: NextApiRequest, res: NextApiResponse): boolean {
@@ -26,6 +27,125 @@ function checkRoleAssignmentRateLimit(req: NextApiRequest, res: NextApiResponse)
     return false;
   }
   return true;
+}
+
+function formatSessionDateLabel(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "numeric",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  })
+    .format(date)
+    .replace(",", " at");
+}
+
+async function syncSessionDiscordEmbed(sessionId: string) {
+  const updatedSession = await prisma.session.findUnique({
+    where: { id: sessionId },
+    include: {
+      sessionType: true,
+      sessionTag: true,
+      owner: true,
+      users: {
+        where: {
+          archived: { not: true },
+        },
+        include: {
+          user: true,
+        },
+      },
+    },
+  });
+
+  if (!updatedSession) return;
+
+  const channelId =
+    updatedSession.discordChannelId || process.env.DISCORD_SESSION_CHANNEL_ID;
+  if (!channelId) return;
+
+  const slotsConfig: any[] = Array.isArray((updatedSession.sessionType as any)?.slots)
+    ? (updatedSession.sessionType as any).slots
+    : [];
+
+  const primaryHostSlotDef = slotsConfig.find((s) => s?.hostRole === "primary");
+  const coHostSlotDef = slotsConfig.find(
+    (s) =>
+      s?.id !== primaryHostSlotDef?.id &&
+      (s?.hostRole === "secondary" ||
+        s?.name?.toLowerCase().includes("co-host") ||
+        s?.name?.toLowerCase().includes("cohost"))
+  );
+
+  const primaryAssignment = primaryHostSlotDef
+    ? updatedSession.users.find(
+        (u) => u.roleID === primaryHostSlotDef.id && u.slot === 1
+      )
+    : undefined;
+
+  const coHostAssignment = coHostSlotDef
+    ? updatedSession.users.find(
+        (u) => u.roleID === coHostSlotDef.id && u.slot === 1
+      )
+    : undefined;
+
+  const hostUsername = updatedSession.ownerId
+    ? updatedSession.owner?.username ||
+      updatedSession.owner?.displayName ||
+      String(updatedSession.ownerId)
+    : primaryAssignment
+      ? primaryAssignment.user?.username ||
+        primaryAssignment.user?.displayName ||
+        String(primaryAssignment.userid)
+      : null;
+
+  const hostRobloxId = updatedSession.ownerId
+    ? updatedSession.ownerId.toString()
+    : primaryAssignment
+      ? primaryAssignment.userid.toString()
+      : null;
+
+  const title =
+    updatedSession.name ||
+    updatedSession.sessionType?.name ||
+    "Training Session";
+
+  const newMessageId = await refreshSessionDiscordEmbed({
+    channelId,
+    previousChannelId: updatedSession.discordChannelId,
+    previousMessageId: updatedSession.discordMessageId,
+    session: {
+      title,
+      dateLabel: formatSessionDateLabel(new Date(updatedSession.date)),
+      sessionTag: updatedSession.sessionTag?.name ?? null,
+      hostSlot1: hostUsername
+        ? {
+            username: hostUsername,
+            robloxId: hostRobloxId,
+          }
+        : null,
+      coHostSlot1: coHostAssignment
+        ? {
+            username:
+              coHostAssignment.user?.username ||
+              coHostAssignment.user?.displayName ||
+              String(coHostAssignment.userid),
+            robloxId: coHostAssignment.userid.toString(),
+          }
+        : null,
+    },
+  });
+
+  await prisma.session.update({
+    where: { id: updatedSession.id },
+    data: {
+      discordChannelId: channelId,
+      discordMessageId: newMessageId,
+    },
+  });
 }
 
 type Data = {
@@ -157,6 +277,12 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
         ownerId: ownerId ? BigInt(ownerId) : null,
       },
     });
+
+    try {
+      await syncSessionDiscordEmbed(sid as string);
+    } catch (discordError) {
+      console.error("Error syncing Discord embed after host update:", discordError);
+    }
 
     res.status(200).json({ success: true });
   } catch (error) {
