@@ -1,5 +1,7 @@
 const DISCORD_API = "https://discord.com/api/v10";
 const CALENDAR_EMOJI = "<:calendar:1566064197102604328>";
+const JOIN_GAME_URL =
+  "https://www.roblox.com/games/108551519927045/Livo-Trainingszentrum";
 
 export interface SessionSlot {
   username?: string | null;
@@ -16,6 +18,7 @@ export interface SessionEmbedData {
   hostSlot1?: SessionSlot | null;
   coHostSlot1?: SessionSlot | null;
   mentionRoleId?: string | null;
+  joinGameUrl?: string;
 }
 
 function getBotToken(): string {
@@ -28,12 +31,12 @@ function getBotToken(): string {
 
 function formatSentTimestamp(now: Date = new Date()): string {
   const pad2 = (n: number) => String(n).padStart(2, "0");
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
   const day = now.getDate();
+  const month = now.getMonth() + 1;
+  const year = now.getFullYear();
   const hours = pad2(now.getHours());
   const minutes = pad2(now.getMinutes());
-  return `${year} ${month} ${day} ${hours}:${minutes}`;
+  return `${day}.${month}.${year} ${hours}:${minutes}`;
 }
 
 function toDiscordUnix(date: Date): number {
@@ -117,12 +120,13 @@ export async function sendSessionEmbed(
     }
   }
 
-  lines.push("", `-# Sent: ${formatSentTimestamp(new Date())}`);
+  lines.push("", `-# ${formatSentTimestamp(new Date())}`);
 
   const description = lines.join("\n").slice(0, 4096);
   const content = session.mentionRoleId?.trim()
     ? `<@&${session.mentionRoleId.trim()}>`
     : undefined;
+  const buttonUrl = (session.joinGameUrl || JOIN_GAME_URL).trim();
 
   const res = await fetch(
     `${DISCORD_API}/channels/${cleanChannelId}/messages`,
@@ -141,6 +145,19 @@ export async function sendSessionEmbed(
           {
             description,
             color: 0x3b82f6,
+          },
+        ],
+        components: [
+          {
+            type: 1,
+            components: [
+              {
+                type: 2,
+                style: 5,
+                label: "Join Game",
+                url: buttonUrl,
+              },
+            ],
           },
         ],
       }),
