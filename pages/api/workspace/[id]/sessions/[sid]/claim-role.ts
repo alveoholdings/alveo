@@ -43,6 +43,35 @@ function formatSessionDateLabel(date: Date): string {
     .replace(",", " at");
 }
 
+function resolveChannelIdForSession(updatedSession: any): string | undefined {
+  if (updatedSession.discordChannelId?.trim()) {
+    return updatedSession.discordChannelId.trim();
+  }
+
+  const rawType = (
+    updatedSession.type ||
+    updatedSession.sessionType?.name ||
+    ""
+  )
+    .toLowerCase()
+    .trim();
+
+  if (rawType === "training" || rawType.includes("training")) {
+    return process.env.DISCORD_TRAINING_CHANNEL_ID?.trim() || undefined;
+  }
+  if (rawType === "shift" || rawType.includes("shift")) {
+    return process.env.DISCORD_SHIFT_CHANNEL_ID?.trim() || undefined;
+  }
+  if (rawType === "event" || rawType.includes("event")) {
+    return process.env.DISCORD_EVENT_CHANNEL_ID?.trim() || undefined;
+  }
+  if (rawType === "other" || rawType.includes("other")) {
+    return process.env.DISCORD_OTHER_CHANNEL_ID?.trim() || undefined;
+  }
+
+  return undefined;
+}
+
 async function syncSessionDiscordEmbed(sessionId: string) {
   console.log(`[SessionEmbedSync] Starting sync for session=${sessionId}`);
 
@@ -67,12 +96,11 @@ async function syncSessionDiscordEmbed(sessionId: string) {
     return;
   }
 
-  const channelId =
-    updatedSession.discordChannelId || process.env.DISCORD_SESSION_CHANNEL_ID;
+  const channelId = resolveChannelIdForSession(updatedSession);
 
   if (!channelId) {
     console.warn(
-      `[SessionEmbedSync] Skipped: no channelId on session and no DISCORD_SESSION_CHANNEL_ID env for session=${sessionId}`
+      `[SessionEmbedSync] Skipped: no channelId for session=${sessionId} (type=${updatedSession.type || updatedSession.sessionType?.name || "unknown"})`
     );
     return;
   }
