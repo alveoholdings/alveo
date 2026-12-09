@@ -1,4 +1,3 @@
-// Next.js API route support: https://nextjs.org/docs/api-routes/introduction
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/utils/database";
 import { withPermissionCheck } from "@/utils/permissionsManager";
@@ -45,6 +44,8 @@ function formatSessionDateLabel(date: Date): string {
 }
 
 async function syncSessionDiscordEmbed(sessionId: string) {
+  console.log(`[SessionEmbedSync] Starting sync for session=${sessionId}`);
+
   const updatedSession = await prisma.session.findUnique({
     where: { id: sessionId },
     include: {
@@ -61,11 +62,20 @@ async function syncSessionDiscordEmbed(sessionId: string) {
     },
   });
 
-  if (!updatedSession) return;
+  if (!updatedSession) {
+    console.warn(`[SessionEmbedSync] Session not found in DB: ${sessionId}`);
+    return;
+  }
 
   const channelId =
     updatedSession.discordChannelId || process.env.DISCORD_SESSION_CHANNEL_ID;
-  if (!channelId) return;
+
+  if (!channelId) {
+    console.warn(
+      `[SessionEmbedSync] Skipped: no channelId on session and no DISCORD_SESSION_CHANNEL_ID env for session=${sessionId}`
+    );
+    return;
+  }
 
   const slotsConfig: any[] = Array.isArray((updatedSession.sessionType as any)?.slots)
     ? (updatedSession.sessionType as any).slots
@@ -82,13 +92,13 @@ async function syncSessionDiscordEmbed(sessionId: string) {
 
   const primaryAssignment = primaryHostSlotDef
     ? updatedSession.users.find(
-        (u) => u.roleID === primaryHostSlotDef.id && u.slot === 1
+        (u) => u.roleID === primaryHostSlotDef.id && (u.slot === 1 || u.slot === 0)
       )
-    : updatedSession.users.find((u) => u.slot === 1);
+    : updatedSession.users.find((u) => u.slot === 1 || u.slot === 0);
 
   const coHostAssignment = coHostSlotDef
     ? updatedSession.users.find(
-        (u) => u.roleID === coHostSlotDef.id && u.slot === 1
+        (u) => u.roleID === coHostSlotDef.id && (u.slot === 1 || u.slot === 0)
       )
     : undefined;
 
@@ -96,6 +106,10 @@ async function syncSessionDiscordEmbed(sessionId: string) {
     updatedSession.name ||
     updatedSession.sessionType?.name ||
     "Training Session";
+
+  console.log(
+    `[SessionEmbedSync] Sending embed for session=${sessionId} channel=${channelId} prevMsg=${updatedSession.discordMessageId ?? "none"} usersCount=${updatedSession.users.length}`
+  );
 
   const newMessageId = await refreshSessionDiscordEmbed({
     channelId,
@@ -133,6 +147,10 @@ async function syncSessionDiscordEmbed(sessionId: string) {
       discordMessageId: newMessageId,
     },
   });
+
+  console.log(
+    `[SessionEmbedSync] SENT embed messageId=${newMessageId} for session=${sessionId}`
+  );
 }
 
 type Data = {
@@ -367,7 +385,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
     try {
       await syncSessionDiscordEmbed(sid as string);
     } catch (discordError) {
-      console.error("Error syncing Discord embed after role change:", discordError);
+      console.error("[SessionEmbedSync] ERROR syncing Discord embed:", discordError);
     }
 
     res.status(200).json({ success: true });
