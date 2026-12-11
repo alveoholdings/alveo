@@ -1,5 +1,3 @@
-"use client";
-
 import type { NextPage } from "next";
 import Head from "next/head";
 import Topbar from "@/components/topbar";
@@ -29,7 +27,7 @@ const Home: NextPage = () => {
   const methods = useForm();
   const router = useRouter();
   const [isOpen, setIsOpen] = useRecoilState(createWorkspaceModalState);
-  const canCreateWorkspace = login.canMakeWorkspace;
+  const canCreateWorkspace = Boolean(login?.canMakeWorkspace);
   const { partnerIds } = usePartners();
 
   const gotoWorkspace = (id: number) => {
@@ -41,32 +39,33 @@ const Home: NextPage = () => {
     setLoading(true);
     const t = toast.loading("Creating workspace...");
 
-    const request = await axios
-      .post("/api/createws", {
-        groupId: Number(methods.getValues("groupID")),
-      })
-      .catch((err) => {
-        console.log(err);
-        setLoading(false);
-
-        if (err.response?.data?.error === "You are not a high enough rank") {
-          methods.setError("groupID", {
-            type: "custom",
-            message: "You need to be a rank 25 or higher to create a workspace",
-          });
-        }
-        if (err.response?.data?.error === "Workspace already exists") {
-          methods.setError("groupID", {
-            type: "custom",
-            message: "This group already has a workspace",
-          });
-        }
+    try {
+      const groupIdValue = Number(methods.getValues("groupID"));
+      await axios.post("/api/createws", {
+        groupId: groupIdValue,
       });
 
-    if (request) {
       toast.success("Workspace created!", { id: t });
       setIsOpen(false);
-      router.push(`/workspace/${methods.getValues("groupID")}?new=true`);
+      router.push(`/workspace/${groupIdValue}?new=true`);
+    } catch (err: any) {
+      console.log(err);
+      setLoading(false);
+      toast.dismiss(t);
+
+      if (err?.response?.data?.error === "You are not a high enough rank") {
+        methods.setError("groupID", {
+          type: "custom",
+          message: "You need to be a rank 25 or higher to create a workspace",
+        });
+      } else if (err?.response?.data?.error === "Workspace already exists") {
+        methods.setError("groupID", {
+          type: "custom",
+          message: "This group already has a workspace",
+        });
+      } else {
+        toast.error(err?.response?.data?.error || "Failed to create workspace");
+      }
     }
   };
 
@@ -79,11 +78,15 @@ const Home: NextPage = () => {
         const res = await axios.get("/api/@me");
         if (cancelled || !res?.data) return;
 
-        const workspaces = res.data.workspaces || [];
-        setLogin({
+        const workspaces = Array.isArray(res.data.workspaces)
+          ? res.data.workspaces
+          : [];
+
+        setLogin((prev: any) => ({
+          ...prev,
           ...res.data.user,
           workspaces,
-        });
+        }));
 
         const manualNav = router.query.home === "true";
 
@@ -97,7 +100,7 @@ const Home: NextPage = () => {
           if (
             lastWorkspace &&
             workspaces.some(
-              (ws: any) => ws.groupId.toString() === lastWorkspace
+              (ws: any) => String(ws.groupId) === lastWorkspace
             )
           ) {
             router.replace(`/workspace/${lastWorkspace}`);
@@ -113,7 +116,10 @@ const Home: NextPage = () => {
             router.replace("/welcome");
             return;
           }
-        } else if (apiError === "Not logged in" || err?.response?.status === 401) {
+        } else if (
+          apiError === "Not logged in" ||
+          err?.response?.status === 401
+        ) {
           if (router.pathname !== "/login") {
             router.replace("/login");
             return;
@@ -140,7 +146,10 @@ const Home: NextPage = () => {
       .then(() => {
         router.reload();
       })
-      .catch(console.error);
+      .catch((err) => {
+        console.error(err);
+        throw err;
+      });
 
     toast.promise(request, {
       loading: "Checking roles...",
@@ -148,6 +157,8 @@ const Home: NextPage = () => {
       error: "An error occurred",
     });
   };
+
+  const workspacesList = Array.isArray(login?.workspaces) ? login.workspaces : [];
 
   return (
     <div>
@@ -186,17 +197,17 @@ const Home: NextPage = () => {
             </div>
           </div>
 
-          {initialChecking && !login.workspaces?.length ? (
+          {initialChecking && workspacesList.length === 0 ? (
             <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm p-8 flex flex-col items-center justify-center text-center">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Loading workspaces...
               </p>
             </div>
-          ) : login.workspaces?.length ? (
+          ) : workspacesList.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {login.workspaces.map((workspace, i) => (
+              {workspacesList.map((workspace: any, i: number) => (
                 <div
-                  key={i}
+                  key={workspace?.groupId ?? i}
                   className="group relative bg-white dark:bg-zinc-800 rounded-2xl shadow-lg overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-[1.03] cursor-pointer"
                   onClick={() => gotoWorkspace(workspace.groupId)}
                 >
@@ -240,9 +251,7 @@ const Home: NextPage = () => {
                   ? "Create a new workspace to get started!"
                   : "You don't have permission to create workspaces."}
               </p>
-              {canCreateWorkspace ? (
-                <p></p>
-              ) : (
+              {!canCreateWorkspace && (
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Contact an administrator if you need to create a workspace.
                 </p>
