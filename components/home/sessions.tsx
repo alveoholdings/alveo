@@ -1,12 +1,8 @@
 import axios from "axios";
 import React, { useState } from "react";
-import type toast from "react-hot-toast";
-import { useRecoilState } from "recoil";
-import { workspacestate } from "@/state";
-import Button from "@/components/button";
-import type { Session, user } from "@/utils/database";
 import { useRouter } from "next/router";
 import { IconChevronRight, IconSpeakerphone } from "@tabler/icons-react";
+import type { Session, user } from "@/utils/database";
 import { useSessionColors } from "@/hooks/useSessionColors";
 
 const BG_COLORS = [
@@ -28,7 +24,6 @@ const BG_COLORS = [
   "bg-green-200",
 ];
 
-
 function getRandomBg(userid: string, username?: string) {
   const key = `${userid ?? ""}:${username ?? ""}`;
   let hash = 5381;
@@ -39,69 +34,221 @@ function getRandomBg(userid: string, username?: string) {
   return BG_COLORS[index];
 }
 
+type SessionWithClaim = Session & {
+  owner?: user | null;
+  users?: Array<{
+    archived?: boolean;
+    role?: string;
+    user?: user | null;
+  }>;
+  claimedUsers?: Array<user | null>;
+  isLive?: boolean;
+};
+
+function resolveClaimedHost(session: any): user | null {
+  if (session?.owner) {
+    return session.owner;
+  }
+
+  const activeUsers = Array.isArray(session?.users)
+    ? session.users.filter((entry: any) => entry && entry.archived !== true && entry.user)
+    : [];
+
+  if (activeUsers.length > 0) {
+    const hostEntry =
+      activeUsers.find((entry: any) =>
+        String(entry?.role || "").toLowerCase().includes("host")
+      ) || activeUsers[0];
+    if (hostEntry?.user) return hostEntry.user;
+  }
+
+  if (Array.isArray(session?.claimedUsers)) {
+    const firstClaimed = session.claimedUsers.find(Boolean);
+    if (firstClaimed) return firstClaimed;
+  }
+
+  return null;
+}
+
+function isSessionClaimed(session: any): boolean {
+  return Boolean(resolveClaimedHost(session));
+}
+
 const Sessions: React.FC = () => {
   const [activeSessions, setActiveSessions] = useState<
-    (Session & {
-      owner: user;
-      isLive?: boolean;
-    })[]
+    Array<SessionWithClaim & { resolvedHost: user }>
   >([]);
   const [nextSession, setNextSession] = useState<
-    | (Session & {
-        owner: user;
-        isLive?: boolean;
-      })
-    | null
+    (SessionWithClaim & { resolvedHost: user }) | null
   >(null);
+
   const router = useRouter();
-  const { getSessionTypeColor, getTextColorForBackground } = useSessionColors(
-    router.query.id as string
-  );
+  const workspaceId = router.query.id as string | undefined;
+  const { getSessionTypeColor, getTextColorForBackground } =
+    useSessionColors(workspaceId);
+
   React.useEffect(() => {
+    if (!workspaceId) return;
+
+    let cancelled = false;
     const now = new Date();
     const startOfDay = new Date(now);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(now);
     endOfDay.setHours(23, 59, 59, 999);
-    const startISO = startOfDay.toISOString();
-    const endISO = endOfDay.toISOString();
-    
+
     axios
-      .get(`/api/workspace/${router.query.id}/home/activeSessions?startDate=${startISO}&endDate=${endISO}`)
+      .get(
+        `/api/workspace/${workspaceId}/home/activeSessions?startDate=${encodeURIComponent(
+          startOfDay.toISOString()
+        )}&endDate=${encodeURIComponent(endOfDay.toISOString())}`
+      )
       .then((res) => {
-        if (res.status === 200) {
-          const sessionsWithOwner = (res.data.sessions || []).filter((session: any) => session.owner);
-          setActiveSessions(sessionsWithOwner);
-          setNextSession(res.data.nextSession?.owner ? res.data.nextSession : null);
+        if (cancelled || res.status !== 200) return;
+
+        const rawSessions = Array.isArray(res.data?.sessions)
+          ? res.data.sessions
+          : [];
+
+        const claimedSessions = rawSessions
+          .filter((session: any) => isSessionClaimed(session))
+          .map((session: any) => ({
+            ...session,
+            resolvedHost: resolveClaimedHost(session)!,
+          }));
+
+        setActiveSessions(claimedSessions);
+
+        const rawNext = res.data?.nextSession;
+        if (rawNext && isSessionClaimed(rawNext)) {
+          setNextSession({
+            ...rawNext,
+            resolvedHost: resolveClaimedHost(rawNext)!,
+          });
+        } else {
+          setNextSession(null);
         }
       })
       .catch((err) => {
-        console.error("Error fetching active sessions:", err);
+        if (!cancelled) {
+          console.error("Error fetching active sessions:", err);
+        }
       });
-  }, [router.query.id]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
 
   const goToSessions = () => {
-    router.push(`/workspace/${router.query.id}/sessions`);
+    if (!workspaceId) return;
+    router.push(`/workspace/${workspaceId}/sessions`);
   };
-  
+
   const getCurrentStatus = (session: any) => {
     const now = new Date();
     const sessionStart = new Date(session.date);
     const sessionDuration = session.duration || 30;
-    const sessionEnd = new Date(sessionStart.getTime() + sessionDuration * 60 * 1000);
-    
+    const sessionEnd = new Date(
+      sessionStart.getTime() + sessionDuration * 60 * 1000
+    );
+
     if (now > sessionEnd) return "Concluded";
-    
+
     const minutesFromStart = (now.getTime() - sessionStart.getTime()) / 1000 / 60;
     const statues = (session as any).sessionType?.statues || [];
-    
-    const sortedStatues = [...statues].sort((a: any, b: any) => b.timeAfter - a.timeAfter);
+
+    const sortedStatues = [...statues].sort(
+      (a: any, b: any) => b.timeAfter - a.timeAfter
+    );
     for (const status of sortedStatues) {
       if (minutesFromStart >= status.timeAfter) {
         return status.name;
       }
     }
     return null;
+  };
+
+  const renderSessionCard = (
+    session: SessionWithClaim & { resolvedHost: user },
+    showTimePrefix = false
+  ) => {
+    const host = session.resolvedHost;
+    const avatarSrc =
+      host?.picture ||
+      (workspaceId && host?.userid
+        ? `/api/workspace/${workspaceId}/avatar/${host.userid}`
+        : "/default-avatar.jpg");
+
+    const titleText =
+      session.name || (session as any).sessionType?.name || "Session";
+    const truncatedTitle =
+      titleText.length > 14 ? `${titleText.substring(0, 14)}...` : titleText;
+    const status = getCurrentStatus(session);
+
+    return (
+      <div
+        key={session.id}
+        className="bg-white dark:bg-zinc-800 rounded-lg shadow-sm hover:shadow-md transition-shadow overflow-hidden border border-zinc-200 dark:border-zinc-700"
+      >
+        <div className="p-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`rounded-lg h-10 w-10 flex items-center justify-center ${getRandomBg(
+                host?.userid?.toString() ?? undefined,
+                host?.username ?? undefined
+              )}`}
+            >
+              <img
+                src={avatarSrc}
+                alt={`${host?.username || "User"}'s avatar`}
+                className="rounded-lg h-10 w-10 object-cover border-2 border-white dark:border-zinc-800"
+                onError={(e) => {
+                  e.currentTarget.src = "/default-avatar.jpg";
+                }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <p className="text-base font-medium text-zinc-900 dark:text-white truncate">
+                  {truncatedTitle}
+                </p>
+                {session.isLive && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 animate-pulse">
+                    • LIVE
+                  </span>
+                )}
+                {session.type && (
+                  <span
+                    className={`${getSessionTypeColor(
+                      session.type
+                    )} ${getTextColorForBackground(
+                      getSessionTypeColor(session.type)
+                    )} px-2 py-0.5 rounded text-xs font-medium flex-shrink-0`}
+                  >
+                    {session.type.charAt(0).toUpperCase() + session.type.slice(1)}
+                  </span>
+                )}
+                {status && status !== "Open" && status !== "Concluded" && (
+                  <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-medium">
+                    {status}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                {showTimePrefix
+                  ? `${new Date(session.date).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })} • `
+                  : ""}
+                {host?.username ? `Hosted by ${host.username}` : "No Host"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -120,148 +267,10 @@ const Sessions: React.FC = () => {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {activeSessions.map((session) => (
-            <div
-              key={session.id}
-              className="bg-white dark:bg-zinc-800 rounded-lg shadow-sm hover:shadow-md transition-shadow overflow-hidden border border-zinc-200 dark:border-zinc-700"
-            >
-              <div className="p-4">
-                <div className="flex items-start gap-3">
-                  <div
-                    className={`rounded-lg h-10 w-10 flex items-center justify-center ${getRandomBg(
-                      session.owner?.userid?.toString() ?? undefined,
-                      session.owner?.username ?? undefined
-                    )}`}
-                  >
-                    <img
-                      src={session.owner?.picture || `/api/workspace/[id]/avatar/${session.owner?.userid}`}
-                      alt={`${session.owner?.username || "User"}'s avatar`}
-                      className="rounded-lg h-10 w-10 object-cover border-2 border-white dark:border-zinc-800"
-                      onError={(e) => {
-                        e.currentTarget.src = "/default-avatar.jpg";
-                      }}
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className="text-base font-medium text-zinc-900 dark:text-white truncate">
-                        {(
-                          session.name ||
-                          (session as any).sessionType?.name ||
-                          "Session"
-                        ).length > 14
-                          ? (
-                              session.name ||
-                              (session as any).sessionType?.name ||
-                              "Session"
-                            ).substring(0, 14) + "..."
-                          : session.name ||
-                            (session as any).sessionType?.name ||
-                            "Session"}
-                      </p>
-                      {session.isLive && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 animate-pulse">
-                          • LIVE
-                        </span>
-                      )}
-                      {session.type && (
-                        <span
-                          className={`${getSessionTypeColor(
-                            session.type
-                          )} ${getTextColorForBackground(
-                            getSessionTypeColor(session.type)
-                          )} px-2 py-0.5 rounded text-xs font-medium flex-shrink-0`}
-                        >
-                          {session.type.charAt(0).toUpperCase() +
-                            session.type.slice(1)}
-                        </span>
-                      )}
-                      {(() => {
-                        const status = getCurrentStatus(session);
-                        return status && status !== "Open" && status !== "Concluded" && (
-                          <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-medium">
-                            {status}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                      {session.owner?.username ? `Hosted by ${session.owner.username}` : "No Host"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-          {nextSession && activeSessions.length === 0 && (
-            <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-sm hover:shadow-md transition-shadow overflow-hidden border border-zinc-200 dark:border-zinc-700">
-              <div className="p-4">
-                <div className="flex items-start gap-3">
-                  <div
-                    className={`rounded-lg h-10 w-10 flex items-center justify-center ${getRandomBg(
-                      nextSession.owner?.userid?.toString() ?? undefined,
-                      nextSession.owner?.username ?? undefined
-                    )}`}
-                  >
-                    <img
-                      src={nextSession.owner?.picture || `/api/workspace/[id]/avatar/${nextSession.owner?.userid}`}
-                      alt={`${nextSession.owner?.username || "User"}'s avatar`}
-                      className="rounded-lg h-10 w-10 object-cover border-2 border-white dark:border-zinc-800"
-                      onError={(e) => {
-                        e.currentTarget.src = "/default-avatar.jpg";
-                      }}
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className="text-base font-medium text-zinc-900 dark:text-white truncate">
-                        {(
-                          nextSession.name ||
-                          (nextSession as any).sessionType?.name ||
-                          "Session"
-                        ).length > 14
-                          ? (
-                              nextSession.name ||
-                              (nextSession as any).sessionType?.name ||
-                              "Session"
-                            ).substring(0, 14) + "..."
-                          : nextSession.name ||
-                            (nextSession as any).sessionType?.name ||
-                            "Session"}
-                      </p>
-                      {nextSession.type && (
-                        <span
-                          className={`${getSessionTypeColor(
-                            nextSession.type
-                          )} ${getTextColorForBackground(
-                            getSessionTypeColor(nextSession.type)
-                          )} px-2 py-0.5 rounded text-xs font-medium flex-shrink-0`}
-                        >
-                          {nextSession.type.charAt(0).toUpperCase() +
-                            nextSession.type.slice(1)}
-                        </span>
-                      )}
-                      {(() => {
-                        const status = getCurrentStatus(nextSession);
-                        return status && status !== "Open" && status !== "Concluded" && (
-                          <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-medium">
-                            {status}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                      {new Date(nextSession.date).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      • {nextSession.owner?.username ? `Hosted by ${nextSession.owner.username}` : "No Host"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {activeSessions.map((session) => renderSessionCard(session, false))}
+          {nextSession &&
+            activeSessions.length === 0 &&
+            renderSessionCard(nextSession, true)}
           <button
             onClick={goToSessions}
             className="inline-flex items-center justify-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors"
