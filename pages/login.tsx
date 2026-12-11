@@ -27,6 +27,18 @@ type SignupForm = {
   verifypassword: string;
 };
 
+function getSafeRedirectTarget(rawNext: unknown): string {
+  if (
+    typeof rawNext === "string" &&
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/login")
+  ) {
+    return rawNext;
+  }
+  return "/";
+}
+
 const Login: NextPage = () => {
   const [login, setLogin] = useRecoilState(loginState);
   const { isAvailable: hookIsOAuth, oauthOnly: hookOauthOnly } = OAuthAvailable();
@@ -52,6 +64,7 @@ const Login: NextPage = () => {
   } = signupMethods;
 
   const [loading, setLoading] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [signupStep, setSignupStep] = useState<0 | 1 | 2>(0);
   const [verificationCode, setVerificationCode] = useState("");
@@ -67,6 +80,7 @@ const Login: NextPage = () => {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const usernameCheckTimeout = useRef<NodeJS.Timeout | null>(null);
+  const isRedirectingRef = useRef(false);
   const [theme] = useRecoilState(themeState);
   const [mounted, setMounted] = useState(false);
   const isDarkModeRef = useRef(false);
@@ -74,6 +88,75 @@ const Login: NextPage = () => {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // 1. Przekierowanie jeśli stan logowania jest już obecny w Recoilu
+  useEffect(() => {
+    if (!router.isReady || isRedirectingRef.current) return;
+
+    const hasUserInState = Boolean(
+      (login as any)?.userId || (login as any)?.userid || (login as any)?.id
+    );
+
+    if (hasUserInState) {
+      isRedirectingRef.current = true;
+      const target = getSafeRedirectTarget(router.query.next);
+      router.replace(target);
+    }
+  }, [router.isReady, router.query.next, login, router]);
+
+  // 2. Sprawdzenie aktywnej sesji po stronie serwera (np. po odświeżeniu /login)
+  useEffect(() => {
+    if (!router.isReady || isRedirectingRef.current) return;
+
+    const hasUserInState = Boolean(
+      (login as any)?.userId || (login as any)?.userid || (login as any)?.id
+    );
+
+    if (hasUserInState) {
+      setCheckingAuth(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    axios
+      .get("/api/auth/me")
+      .then((res) => {
+        if (cancelled || isRedirectingRef.current) return;
+        const data = res?.data;
+        const userObj = data?.user || data;
+        const isAuthenticated = Boolean(
+          data?.authenticated ||
+            userObj?.userId ||
+            userObj?.userid ||
+            userObj?.id
+        );
+
+        if (isAuthenticated) {
+          isRedirectingRef.current = true;
+          if (userObj && typeof userObj === "object") {
+            setLogin((prev: any) => ({
+              ...prev,
+              ...userObj,
+              workspaces: data?.workspaces ?? prev?.workspaces ?? [],
+            }));
+          }
+          const target = getSafeRedirectTarget(router.query.next);
+          router.replace(target);
+        } else {
+          setCheckingAuth(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCheckingAuth(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router.isReady, router.query.next, login, router, setLogin]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -139,7 +222,7 @@ const Login: NextPage = () => {
   }, [router.isReady, router.query.error]);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || checkingAuth) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -306,7 +389,7 @@ const Login: NextPage = () => {
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(animationId);
     };
-  }, [mounted]);
+  }, [mounted, checkingAuth]);
 
   useEffect(() => {
     loginMethods.reset();
@@ -376,20 +459,20 @@ const Login: NextPage = () => {
         req = await axios.post("/api/auth/login", data);
       } catch (e: any) {
         setLoading(false);
-        if (e.response.status === 403) {
+        if (e.response?.status === 403) {
           const msg =
             e.response?.data?.error || "Your account has been suspended.";
           setSuspendedMessage(msg);
           return;
         }
-        if (e.response.status === 404) {
+        if (e.response?.status === 404) {
           setErrLogin("username", {
             type: "custom",
             message: e.response.data.error,
           });
           return;
         }
-        if (e.response.status === 401) {
+        if (e.response?.status === 401) {
           setErrLogin("password", {
             type: "custom",
             message: e.response.data.error,
@@ -407,6 +490,7 @@ const Login: NextPage = () => {
         return;
       }
       const { data: res } = req;
+      isRedirectingRef.current = true;
       setLogin({ ...res.user, workspaces: res.workspaces });
       Router.push("/");
     } catch (e: any) {
@@ -475,6 +559,14 @@ const Login: NextPage = () => {
       setLoading(false);
     }
   };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen w-full bg-[#0a0a0f] text-white flex items-center justify-center">
+        <div className="text-sm text-zinc-400">Checking session...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen overflow-x-hidden">
