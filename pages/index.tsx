@@ -4,7 +4,7 @@ import type { NextPage } from "next";
 import Head from "next/head";
 import Topbar from "@/components/topbar";
 import { useRouter } from "next/router";
-import { loginState } from "@/state";
+import { loginState, createWorkspaceModalState } from "@/state";
 import { Transition, Dialog } from "@headlessui/react";
 import { useState, useEffect, Fragment } from "react";
 import Button from "@/components/button";
@@ -19,13 +19,13 @@ import {
   IconChevronRight,
   IconBuildingSkyscraper,
 } from "@tabler/icons-react";
-import { createWorkspaceModalState } from "@/state";
 import VerifiedBadge from "@/components/partners";
 import { usePartners } from "@/hooks/usePartners";
 
 const Home: NextPage = () => {
   const [login, setLogin] = useRecoilState(loginState);
   const [loading, setLoading] = useState(false);
+  const [initialChecking, setInitialChecking] = useState(true);
   const methods = useForm();
   const router = useRouter();
   const [isOpen, setIsOpen] = useRecoilState(createWorkspaceModalState);
@@ -69,59 +69,70 @@ const Home: NextPage = () => {
       router.push(`/workspace/${methods.getValues("groupID")}?new=true`);
     }
   };
+
   useEffect(() => {
+    if (!router.isReady) return;
+    let cancelled = false;
+
     const checkLogin = async () => {
-      let req;
       try {
-        req = await axios.get("/api/@me");
-      } catch (err: any) {
-        if (err.response?.data.error === "Workspace not setup") {
-          const currentPath = router.pathname;
-          // Only redirect if we are not already on the /welcome page
-          if (currentPath !== "/welcome") {
-            router.push("/welcome");
+        const res = await axios.get("/api/@me");
+        if (cancelled || !res?.data) return;
+
+        const workspaces = res.data.workspaces || [];
+        setLogin({
+          ...res.data.user,
+          workspaces,
+        });
+
+        const manualNav = router.query.home === "true";
+
+        if (!manualNav) {
+          if (workspaces.length === 1) {
+            router.replace(`/workspace/${workspaces[0].groupId}`);
+            return;
           }
 
-          setLoading(false);
-          return;
+          const lastWorkspace = localStorage.getItem("lastWorkspace");
+          if (
+            lastWorkspace &&
+            workspaces.some(
+              (ws: any) => ws.groupId.toString() === lastWorkspace
+            )
+          ) {
+            router.replace(`/workspace/${lastWorkspace}`);
+            return;
+          }
         }
-        if (err.response?.data.error === "Not logged in") {
-          router.push("/login");
-          setLoading(false);
-          return;
+      } catch (err: any) {
+        if (cancelled) return;
+        const apiError = err?.response?.data?.error;
+
+        if (apiError === "Workspace not setup") {
+          if (router.pathname !== "/welcome") {
+            router.replace("/welcome");
+            return;
+          }
+        } else if (apiError === "Not logged in" || err?.response?.status === 401) {
+          if (router.pathname !== "/login") {
+            router.replace("/login");
+            return;
+          }
         }
       } finally {
-        if (req?.data) {
-          setLogin({
-            ...req.data.user,
-            workspaces: req.data.workspaces,
-          });
-          const manualNav = router.query.home === "true";
-
-          if (!manualNav) {
-            if (req.data.workspaces?.length === 1) {
-              router.push(`/workspace/${req.data.workspaces[0].groupId}`);
-              return;
-            }
-
-            const lastWorkspace = localStorage.getItem("lastWorkspace");
-            if (
-              lastWorkspace &&
-              req.data.workspaces?.some(
-                (ws: any) => ws.groupId.toString() === lastWorkspace,
-              )
-            ) {
-              router.push(`/workspace/${lastWorkspace}`);
-              return;
-            }
-          }
+        if (!cancelled) {
+          setInitialChecking(false);
+          setLoading(false);
         }
-        setLoading(false);
       }
     };
 
     checkLogin();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router.isReady]);
 
   const checkRoles = async () => {
     const request = axios
@@ -141,10 +152,10 @@ const Home: NextPage = () => {
   return (
     <div>
       <Head>
-        <title>Firefli - Workspaces</title>
+        <title>Alveo - Workspaces</title>
         <meta
           name="description"
-          content="Manage your Roblox workspaces with Firefli"
+          content="Manage your Roblox workspaces with Alveo"
         />
       </Head>
 
@@ -158,7 +169,7 @@ const Home: NextPage = () => {
             <div className="flex space-x-3">
               {canCreateWorkspace && (
                 <Button
-                  onClick={() => router.push('/welcome')}
+                  onClick={() => router.push("/welcome")}
                   classoverride="flex items-center"
                 >
                   <IconPlus className="mr-2 h-5 w-5" />
@@ -175,7 +186,13 @@ const Home: NextPage = () => {
             </div>
           </div>
 
-          {login.workspaces?.length ? (
+          {initialChecking && !login.workspaces?.length ? (
+            <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                Loading workspaces...
+              </p>
+            </div>
+          ) : login.workspaces?.length ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
               {login.workspaces.map((workspace, i) => (
                 <div
@@ -197,7 +214,9 @@ const Home: NextPage = () => {
                           <h3 className="text-xl font-bold text-white drop-shadow-lg truncate">
                             {workspace.groupName}
                           </h3>
-                          {partnerIds.includes(workspace.groupId) && <VerifiedBadge className="w-5 h-5" />}
+                          {partnerIds.includes(workspace.groupId) && (
+                            <VerifiedBadge className="w-5 h-5" />
+                          )}
                         </div>
                         <div className="bg-white/20 backdrop-blur-sm rounded-full p-2 transition-all duration-300 group-hover:bg-white/30 group-hover:scale-110 flex-shrink-0">
                           <IconChevronRight className="h-5 w-5 text-white" />
