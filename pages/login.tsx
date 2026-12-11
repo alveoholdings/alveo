@@ -84,7 +84,6 @@ const Login: NextPage = () => {
     setMounted(true);
   }, []);
 
-  // 1. Przekierowanie jeśli stan użytkownika jest już w Recoilu
   useEffect(() => {
     if (!router.isReady || isRedirectingRef.current) return;
 
@@ -98,9 +97,12 @@ const Login: NextPage = () => {
     }
   }, [router.isReady, login]);
 
-  // 2. Jednorazowe sprawdzenie aktywnej sesji po odświeżeniu strony (bez blokowania ekranu)
   useEffect(() => {
-    if (!router.isReady || isRedirectingRef.current || authCheckStartedRef.current) {
+    if (
+      !router.isReady ||
+      isRedirectingRef.current ||
+      authCheckStartedRef.current
+    ) {
       return;
     }
 
@@ -114,16 +116,13 @@ const Login: NextPage = () => {
     let cancelled = false;
 
     axios
-      .get("/api/auth/me")
+      .get("/api/@me")
       .then((res) => {
         if (cancelled || isRedirectingRef.current) return;
         const data = res?.data;
         const userObj = data?.user || data;
         const isAuthenticated = Boolean(
-          data?.authenticated ||
-            userObj?.userId ||
-            userObj?.userid ||
-            userObj?.id
+          userObj?.userId || userObj?.userid || userObj?.id
         );
 
         if (isAuthenticated) {
@@ -139,7 +138,7 @@ const Login: NextPage = () => {
         }
       })
       .catch(() => {
-        // Brak sesji — pozostajemy na /login
+        // Niezalogowany — zostajemy na /login
       });
 
     return () => {
@@ -639,3 +638,367 @@ const Login: NextPage = () => {
                             id="username"
                             {...regLogin("username", {
                               required: "This field is required",
+                            })}
+                          />
+                          <Input
+                            label="Password"
+                            placeholder="Password"
+                            type={showPassword ? "text" : "password"}
+                            id="password"
+                            {...regLogin("password", {
+                              required: "This field is required",
+                            })}
+                          />
+                          <div className="mb-1 sm:mb-2 flex items-center">
+                            <input
+                              id="show-password"
+                              type="checkbox"
+                              checked={showPassword}
+                              onChange={() => setShowPassword((v) => !v)}
+                              className="mr-2 rounded-md border-gray-300 transition focus:border-primary focus:ring-primary"
+                            />
+                            <label
+                              htmlFor="show-password"
+                              className="select-none text-sm text-zinc-600 dark:text-zinc-300"
+                            >
+                              Show password
+                            </label>
+                          </div>
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Link
+                                href="/forgot-password"
+                                className="text-sm text-blue-600 hover:underline"
+                              >
+                                Forgot password?
+                              </Link>
+                              <Button
+                                type="submit"
+                                classoverride="rounded-lg px-6 py-2 text-sm"
+                                loading={loading}
+                                disabled={loading}
+                              >
+                                Login
+                              </Button>
+                            </div>
+
+                            {isOAuth && (
+                              <>
+                                <div className="text-center">
+                                  <div className="relative">
+                                    <div className="absolute inset-0 flex items-center">
+                                      <span className="w-full border-t border-zinc-300 dark:border-zinc-600" />
+                                    </div>
+                                    <div className="relative flex justify-center text-xs uppercase">
+                                      <span className="bg-white px-2 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400">
+                                        Or
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="w-full">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      (window.location.href =
+                                        "/api/auth/roblox/start")
+                                    }
+                                    disabled={loading}
+                                    className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                  >
+                                    <img
+                                      src="/roblox.svg"
+                                      alt="Roblox"
+                                      className="mr-2 h-5 w-5 invert dark:invert-0"
+                                    />
+                                    Continue with Roblox
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </form>
+                      </FormProvider>
+                    )}
+
+                    {isOAuth && oauthOnly && (
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            (window.location.href = "/api/auth/roblox/start")
+                          }
+                          disabled={loading}
+                          className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                        >
+                          <img
+                            src="/roblox.svg"
+                            alt="Roblox"
+                            className="mr-2 h-5 w-5 invert dark:invert-0"
+                          />
+                          Continue with Roblox
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {!oauthOnly && mode === "signup" && (
+                  <>
+                    {signupStep === 0 && (
+                      <>
+                        <p className="mb-2 font-bold text-xl sm:text-3xl text-zinc-700 dark:text-white">
+                          🔨 Create an account
+                        </p>
+                        <p className="mb-6 text-md text-zinc-600 dark:text-zinc-300">
+                          Create a new account for Alveo
+                        </p>
+
+                        <FormProvider {...signupMethods}>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              setSignupStep(1);
+                            }}
+                            className="mb-6 space-y-5"
+                            noValidate
+                          >
+                            <Input
+                              label="Username"
+                              placeholder="Username"
+                              id="signup-username"
+                              {...regSignup("username", {
+                                required: "This field is required",
+                                onChange: (e) => {
+                                  regSignup("username").onChange(e);
+                                  onUsernameChange(e.target.value);
+                                },
+                              })}
+                            />
+                            {usernameCheckLoading && (
+                              <p className="mt-1 text-sm text-blue-500">
+                                Checking username...
+                              </p>
+                            )}
+                            {!usernameCheckLoading &&
+                              usernameAvailable === true && (
+                                <p className="mt-1 text-sm text-green-500">
+                                  ✓ User signup is available
+                                </p>
+                              )}
+                            <div className="flex justify-end">
+                              <Button
+                                type="submit"
+                                loading={loading}
+                                disabled={
+                                  loading ||
+                                  usernameCheckLoading ||
+                                  usernameAvailable !== true ||
+                                  !!signupMethods.formState.errors.username
+                                }
+                              >
+                                Continue
+                              </Button>
+                            </div>
+                          </form>
+                        </FormProvider>
+
+                        {isOAuth && (
+                          <>
+                            <div className="mt-4">
+                              <div className="relative">
+                                <div className="absolute inset-0 flex items-center">
+                                  <span className="w-full border-t border-zinc-300 dark:border-zinc-600" />
+                                </div>
+                                <div className="relative flex justify-center text-xs uppercase">
+                                  <span className="bg-white px-2 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400">
+                                    Or
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="mt-4">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  (window.location.href =
+                                    "/api/auth/roblox/start")
+                                }
+                                disabled={loading}
+                                className="w-full flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                              >
+                                <img
+                                  src="/roblox.svg"
+                                  alt="Roblox"
+                                  className="mr-2 h-5 w-5 invert dark:invert-0"
+                                />
+                                Sign up with Roblox
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </>
+                    )}
+
+                    {signupStep === 1 && (
+                      <>
+                        <p className="mb-2 font-bold text-xl sm:text-3xl text-zinc-700 dark:text-white">
+                          🔒 Set a password
+                        </p>
+                        <p className="mb-6 text-md text-zinc-600 dark:text-zinc-300">
+                          Choose a password for your new account
+                        </p>
+
+                        <FormProvider {...signupMethods}>
+                          <form
+                            onSubmit={submitSignup(onSubmitSignup)}
+                            className="mb-6 space-y-5"
+                            noValidate
+                          >
+                            <Input
+                              label="Password"
+                              placeholder="Password"
+                              type="password"
+                              id="signup-password"
+                              {...regSignup("password", {
+                                required: "Password is required",
+                                minLength: {
+                                  value: 7,
+                                  message:
+                                    "Password must be at least 7 characters",
+                                },
+                                pattern: {
+                                  value: /^(?=.*[0-9!@#$%^&*])/,
+                                  message:
+                                    "Password must contain at least one number or special character",
+                                },
+                              })}
+                            />
+                            <Input
+                              label="Verify password"
+                              placeholder="Verify Password"
+                              type="password"
+                              id="signup-verify-password"
+                              {...regSignup("verifypassword", {
+                                required: "Please verify your password",
+                                validate: (value) =>
+                                  value === getSignupValues("password") ||
+                                  "Passwords must match",
+                              })}
+                            />
+                            <div className="flex justify-between gap-2">
+                              <Button
+                                type="button"
+                                classoverride="flex-1 rounded-md px-3 py-1 text-sm"
+                                onPress={() => setSignupStep(0)}
+                                disabled={loading}
+                              >
+                                Back
+                              </Button>
+                              <Button
+                                type="submit"
+                                classoverride="flex-1 rounded-md px-3 py-1 text-sm"
+                                loading={loading}
+                                disabled={loading}
+                              >
+                                Continue
+                              </Button>
+                            </div>
+
+                            {isOAuth && (
+                              <div className="mt-4">
+                                <div className="relative">
+                                  <div className="absolute inset-0 flex items-center">
+                                    <span className="w-full border-t border-zinc-300 dark:border-zinc-600" />
+                                  </div>
+                                  <div className="relative flex justify-center text-xs uppercase">
+                                    <span className="bg-white px-2 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400">
+                                      Or
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="mt-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                              <strong>Don't share your password.</strong>
+                              <br />
+                              <span>
+                                Do not use the same password as your Roblox
+                                account.
+                              </span>
+                            </div>
+                          </form>
+                        </FormProvider>
+                      </>
+                    )}
+
+                    {signupStep === 2 && (
+                      <>
+                        <p className="mb-2 font-bold text-xl sm:text-3xl dark:text-white">
+                          Verify your account
+                        </p>
+                        <p className="mb-6 text-md text-zinc-600 dark:text-zinc-300">
+                          Paste this code into your Roblox profile bio:
+                        </p>
+                        <p className="mb-4 select-all rounded bg-zinc-700 py-3 text-center font-mono text-white">
+                          {verificationCode}
+                        </p>
+                        <div className="mb-4 space-y-1 text-sm text-zinc-500 dark:text-zinc-400">
+                          <p>• Go to your Roblox profile</p>
+                          <p>• Click "Edit Profile"</p>
+                          <p>
+                            • Paste the code above into your Bio/About section
+                          </p>
+                          <p>
+                            • Save your profile and click "Verify" below
+                          </p>
+                        </div>
+                        {verificationError && (
+                          <p className="mb-4 text-center font-semibold text-red-500">
+                            {verificationError}
+                          </p>
+                        )}
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            classoverride="flex-1"
+                            onPress={() => setSignupStep(1)}
+                            disabled={loading}
+                          >
+                            Back
+                          </Button>
+                          <Button
+                            classoverride="flex-1"
+                            loading={loading}
+                            disabled={loading}
+                            onPress={onVerifyAgain}
+                          >
+                            Verify
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="fixed bottom-4 left-4 z-40">
+          <Link
+            href="/terms"
+            className="inline-flex items-center rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition"
+          >
+            Terms of Service
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Login;
