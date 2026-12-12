@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import Button from "@/components/button";
@@ -21,7 +19,9 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
   const [rankingWorkspaceId, setRankingWorkspaceId] = useState<string>("");
   const [robloxApiKey, setRobloxApiKey] = useState<string>("");
   const [storedRobloxApiKeyMask, setStoredRobloxApiKeyMask] = useState<string>("");
-  const [robloxApiKeyStatus, setRobloxApiKeyStatus] = useState<"untested" | "testing" | "valid" | "invalid">("untested");
+  const [robloxApiKeyStatus, setRobloxApiKeyStatus] = useState<
+    "untested" | "testing" | "valid" | "invalid"
+  >("untested");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -158,55 +158,26 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
             </select>
           </div>
 
-          {rankingProvider && rankingProvider !== "" && rankingProvider !== "roblox_cloud" && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  API Key for{" "}
-                  {
-                    rankingProviders.find((p) => p.value === rankingProvider)
-                      ?.label
-                  }
-                </label>
-                <input
-                  type="password"
-                  value={rankingToken}
-                  onChange={(e) => setRankingToken(e.target.value)}
-                  placeholder={`Enter your ${
-                    rankingProviders.find((p) => p.value === rankingProvider)
-                      ?.label
-                  } API key`}
-                  disabled={isLoading}
-                  className={clsx(
-                    "w-full px-3 py-2 border rounded-lg text-sm",
-                    "bg-white dark:bg-zinc-800",
-                    "border-zinc-300 dark:border-zinc-600",
-                    "text-zinc-900 dark:text-white",
-                    "focus:ring-2 focus:ring-primary/20 focus:border-primary",
-                    "disabled:opacity-50 disabled:cursor-not-allowed"
-                  )}
-                />
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  This API key will be securely stored and used for API requests
-                  to{" "}
-                  {
-                    rankingProviders.find((p) => p.value === rankingProvider)
-                      ?.label
-                  }
-                  .
-                </p>
-              </div>
-
-              {rankingProvider === "rankgun" && (
+          {rankingProvider &&
+            rankingProvider !== "" &&
+            rankingProvider !== "roblox_cloud" && (
+              <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                    RankGun Workspace ID
+                    API Key for{" "}
+                    {
+                      rankingProviders.find((p) => p.value === rankingProvider)
+                        ?.label
+                    }
                   </label>
                   <input
-                    type="text"
-                    value={rankingWorkspaceId}
-                    onChange={(e) => setRankingWorkspaceId(e.target.value)}
-                    placeholder="Enter your RankGun workspace ID"
+                    type="password"
+                    value={rankingToken}
+                    onChange={(e) => setRankingToken(e.target.value)}
+                    placeholder={`Enter your ${
+                      rankingProviders.find((p) => p.value === rankingProvider)
+                        ?.label
+                    } API key`}
                     disabled={isLoading}
                     className={clsx(
                       "w-full px-3 py-2 border rounded-lg text-sm",
@@ -218,21 +189,57 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
                     )}
                   />
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                    Your RankGun workspace ID is required for API
-                    authentication.
+                    This API key will be securely stored and used for API
+                    requests to{" "}
+                    {
+                      rankingProviders.find((p) => p.value === rankingProvider)
+                        ?.label
+                    }
+                    .
                   </p>
                 </div>
-              )}
-            </div>
-          )}
+
+                {rankingProvider === "rankgun" && (
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                      RankGun Workspace ID
+                    </label>
+                    <input
+                      type="text"
+                      value={rankingWorkspaceId}
+                      onChange={(e) => setRankingWorkspaceId(e.target.value)}
+                      placeholder="Enter your RankGun workspace ID"
+                      disabled={isLoading}
+                      className={clsx(
+                        "w-full px-3 py-2 border rounded-lg text-sm",
+                        "bg-white dark:bg-zinc-800",
+                        "border-zinc-300 dark:border-zinc-600",
+                        "text-zinc-900 dark:text-white",
+                        "focus:ring-2 focus:ring-primary/20 focus:border-primary",
+                        "disabled:opacity-50 disabled:cursor-not-allowed"
+                      )}
+                    />
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                      Your RankGun workspace ID is required for API
+                      authentication.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
           {rankingProvider === "roblox_cloud" && (
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
               <p className="text-sm text-blue-700 dark:text-blue-400 mb-1">
-                Roblox Open Cloud ranking uses the API key configured below. Make sure your API key has:
+                Roblox Open Cloud ranking uses the API key configured below. Make
+                sure your API key has:
               </p>
               <ul className="text-sm text-blue-700 dark:text-blue-400 list-disc list-inside space-y-1">
-                <li><strong>Groups</strong> - <strong>group:read</strong> & <strong>group:write</strong> permissions for promotions, demotions, and rank changes.</li>
+                <li>
+                  <strong>Groups</strong> - <strong>group:read</strong> &{" "}
+                  <strong>group:write</strong> permissions for promotions,
+                  demotions, and rank changes.
+                </li>
               </ul>
             </div>
           )}
@@ -275,6 +282,7 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
                 )}
               />
               <button
+                type="button"
                 onClick={async () => {
                   if (!robloxApiKey.trim() || !workspaceId) return;
                   setRobloxApiKeyStatus("testing");
@@ -284,7 +292,10 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
                       {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ apiKey: robloxApiKey, groupId: workspaceId }),
+                        body: JSON.stringify({
+                          apiKey: robloxApiKey,
+                          groupId: workspaceId,
+                        }),
                       }
                     );
                     const data = await response.json();
@@ -295,14 +306,21 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
                       );
                     } else {
                       setRobloxApiKeyStatus("invalid");
-                      triggerToast.error(data.message || "API key is invalid or lacks group read permissions.");
+                      triggerToast.error(
+                        data.message ||
+                          "API key is invalid or lacks group read permissions."
+                      );
                     }
                   } catch {
                     setRobloxApiKeyStatus("invalid");
                     triggerToast.error("Failed to test API key");
                   }
                 }}
-                disabled={isLoading || !robloxApiKey.trim() || robloxApiKeyStatus === "testing"}
+                disabled={
+                  isLoading ||
+                  !robloxApiKey.trim() ||
+                  robloxApiKeyStatus === "testing"
+                }
                 className={clsx(
                   "px-4 py-2 text-sm font-medium rounded-lg border",
                   "transition-colors duration-150",
@@ -325,7 +343,8 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
             </div>
             {storedRobloxApiKeyMask && !robloxApiKey.trim() && (
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2">
-                Saved key: <span className="font-mono">{storedRobloxApiKeyMask}</span>
+                Saved key:{" "}
+                <span className="font-mono">{storedRobloxApiKeyMask}</span>
               </p>
             )}
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2">
@@ -337,19 +356,33 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
                 className="text-blue-600 hover:underline"
               >
                 Creator Hub → Credentials
-              </a>
-              {" "}to create or update your API key.
+              </a>{" "}
+              to create or update your API key.
             </p>
             <ul className="text-xs text-zinc-500 dark:text-zinc-400 list-disc list-inside space-y-1 mt-1">
-              <li><strong>Groups</strong> - <strong>group:read</strong> required for rank refreshing.</li>
-              <li>(Optional) <strong>Ranking</strong> - <strong>group:write</strong> required for promotions, demotions, and rank changes.</li>
+              <li>
+                <strong>Groups</strong> - <strong>group:read</strong> required
+                for rank refreshing.
+              </li>
+              <li>
+                (Optional) <strong>Ranking</strong> - <strong>group:write</strong>{" "}
+                required for promotions, demotions, and rank changes.
+              </li>
             </ul>
           </div>
 
           {robloxApiKey && robloxApiKeyStatus === "valid" && (
             <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-              <svg className="w-4 h-4 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              <svg
+                className="w-4 h-4 text-green-600 dark:text-green-400"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                  clipRule="evenodd"
+                />
               </svg>
               <span className="text-sm text-green-700 dark:text-green-400">
                 Roblox API key connected!
@@ -360,9 +393,14 @@ const ExternalServices: React.FC<ExternalServicesProps> & { title: string } = ({
       </div>
 
       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2">
-        Need a hand? Check our documentation at{' '}
-        <a href="https://docs.firefli.net/workspace/external" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-          docs.firefli.net
+        Need a hand? Check our documentation at{" "}
+        <a
+          href="https://docs.alveo.cloud/workspace/external"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-600 hover:underline"
+        >
+          docs.alveo.cloud
         </a>
       </p>
 
