@@ -1,5 +1,3 @@
-"use client";
-
 import type React from "react";
 
 import "@/styles/tailwind.css";
@@ -64,7 +62,8 @@ function ThemeHandler() {
     const stored = localStorage.getItem("theme");
     if (stored) return; // user has an explicit preference, don't override
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = (e: MediaQueryListEvent) => setTheme(e.matches ? "dark" : "light");
+    const handler = (e: MediaQueryListEvent) =>
+      setTheme(e.matches ? "dark" : "light");
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
   }, [setTheme]);
@@ -105,11 +104,12 @@ function getRGBFromTailwindColor(tw: any): string {
 
   const colorName = tw.replace("bg-", "");
 
-  if (colorName === "firefli") {
+  if (colorName === "alveo" || colorName === "firefli") {
     return "52, 152, 219";
   }
 
   const colorMap: Record<string, string> = {
+    alveo: "52, 152, 219",
     firefli: "52, 152, 219",
     "blue-500": "59, 130, 246",
     "red-500": "239, 68, 68",
@@ -132,21 +132,39 @@ function InstanceError({ missing }: { missing: string[] }) {
     <div className="flex items-center justify-center min-h-screen bg-zinc-50 dark:bg-zinc-900 p-4">
       <div className="max-w-md w-full text-center space-y-6">
         <div className="w-16 h-16 mx-auto rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-          <svg className="w-8 h-8 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <svg
+            className="w-8 h-8 text-red-600 dark:text-red-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">Instance Not Available</h1>
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
+            Instance Not Available
+          </h1>
           <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-            Contact an administrator - this instance has not been configured correctly.
+            Contact an administrator - this instance has not been configured
+            correctly.
           </p>
         </div>
         <div className="bg-zinc-100 dark:bg-zinc-800 rounded-lg p-4 text-left">
-          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Missing environment variables:</p>
+          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+            Missing environment variables:
+          </p>
           <ul className="space-y-1">
             {missing.map((v) => (
-              <li key={v} className="text-sm font-mono text-red-600 dark:text-red-400 flex items-center gap-2">
+              <li
+                key={v}
+                className="text-sm font-mono text-red-600 dark:text-red-400 flex items-center gap-2"
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
                 {v}
               </li>
@@ -154,7 +172,11 @@ function InstanceError({ missing }: { missing: string[] }) {
           </ul>
         </div>
         <p className="text-xs text-zinc-500 dark:text-zinc-500">
-          Add the missing keys to your <code className="px-1 py-0.5 bg-zinc-200 dark:bg-zinc-700 rounded font-mono">.env</code> file and restart the server.
+          Add the missing keys to your{" "}
+          <code className="px-1 py-0.5 bg-zinc-200 dark:bg-zinc-700 rounded font-mono">
+            .env
+          </code>{" "}
+          file and restart the server.
         </p>
       </div>
     </div>
@@ -207,8 +229,18 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
         <Head>
           <title>Alveo</title>
           <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-          <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-          <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+          <link
+            rel="icon"
+            type="image/png"
+            sizes="32x32"
+            href="/favicon-32x32.png"
+          />
+          <link
+            rel="icon"
+            type="image/png"
+            sizes="192x192"
+            href="/favicon.png"
+          />
           <link rel="apple-touch-icon" href="/favicon.png" />
           <link rel="manifest" href="/manifest.json" />
         </Head>
@@ -223,8 +255,18 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
         <Head>
           <title>Alveo</title>
           <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-          <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-          <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+          <link
+            rel="icon"
+            type="image/png"
+            sizes="32x32"
+            href="/favicon-32x32.png"
+          />
+          <link
+            rel="icon"
+            type="image/png"
+            sizes="192x192"
+            href="/favicon.png"
+          />
           <link rel="apple-touch-icon" href="/favicon.png" />
           <link rel="manifest" href="/manifest.json" />
         </Head>
@@ -245,7 +287,7 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
           <div className="flex h-screen dark:bg-zinc-900">
             <svg
               aria-hidden="true"
-              className="w-24 h-24 text-zinc-200 animate-spin dark:text-zinc-600 fill-firefli my-auto mx-auto"
+              className="w-24 h-24 text-zinc-200 animate-spin dark:text-zinc-600 fill-blue-500 my-auto mx-auto"
               viewBox="0 0 100 101"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -377,3 +419,6 @@ function Initializer() {
 }
 
 export default MyApp;
+```[cite: 5]
+
+Jeśli po wgraniu nadal będzie pętla po wylogowaniu, wrzuć jeszcze `AuthProvider.tsx` — tam najczęściej siedzi przekierowanie przy `401` z `/api/@me`[cite: 4, 5].
