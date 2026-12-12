@@ -60,7 +60,7 @@ function ThemeHandler() {
 
   useEffect(() => {
     const stored = localStorage.getItem("theme");
-    if (stored) return; // user has an explicit preference, don't override
+    if (stored) return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = (e: MediaQueryListEvent) =>
       setTheme(e.matches ? "dark" : "light");
@@ -93,7 +93,7 @@ function ColorThemeHandler() {
 }
 
 function getRGBFromTailwindColor(tw: any): string {
-  const fallback = "52, 152, 219"; // default blue
+  const fallback = "52, 152, 219";
 
   if (!tw || typeof tw !== "string") {
     if (tw !== null && tw !== undefined) {
@@ -190,7 +190,6 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
     Component.layout ||
     (({ children }: { children: React.ReactNode }) => <>{children}</>);
 
-  // Check instance configuration on mount
   useEffect(() => {
     fetch("/api/instance-check")
       .then((r) => r.json())
@@ -202,7 +201,6 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
       .catch(() => {});
   }, []);
 
-  // Scroll to top on route change
   useEffect(() => {
     const handleRouteChange = () => {
       window.scrollTo(0, 0);
@@ -213,7 +211,6 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
     };
   }, []);
 
-  // Console warning in browser
   useEffect(() => {
     console.info(
       "%cAlveo%c - Manage your group like never before\n\nUnder no circumstances should you paste anything into this console.",
@@ -311,6 +308,7 @@ function MyApp({ Component, pageProps }: AppPropsWithLayout) {
 function Initializer() {
   const [login] = useRecoilState(loginState);
   const posthogRef = useRef<any>(null);
+
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((err) => {
@@ -419,6 +417,3 @@ function Initializer() {
 }
 
 export default MyApp;
-```[cite: 5]
-
-Jeśli po wgraniu nadal będzie pętla po wylogowaniu, wrzuć jeszcze `AuthProvider.tsx` — tam najczęściej siedzi przekierowanie przy `401` z `/api/@me`[cite: 4, 5].
