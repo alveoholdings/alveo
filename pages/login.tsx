@@ -35,7 +35,7 @@ function getSafeRedirectTarget(rawNext: unknown): string {
 }
 
 const Login: NextPage = () => {
-  const [login, setLogin] = useRecoilState(loginState);
+  const [, setLogin] = useRecoilState(loginState);
   const { isAvailable: hookIsOAuth, oauthOnly: hookOauthOnly } = OAuthAvailable();
 
   const isOAuth = FORCE_ROBLOX_ONLY ? true : hookIsOAuth;
@@ -84,19 +84,7 @@ const Login: NextPage = () => {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!router.isReady || isRedirectingRef.current) return;
-
-    const hasUserInState = Boolean(
-      (login as any)?.userId || (login as any)?.userid || (login as any)?.id
-    );
-
-    if (hasUserInState) {
-      isRedirectingRef.current = true;
-      router.replace(getSafeRedirectTarget(router.query.next));
-    }
-  }, [router.isReady, login]);
-
+  // Przekierowanie z /login następuje wyłącznie, gdy /api/@me potwierdzi aktywną sesję
   useEffect(() => {
     if (
       !router.isReady ||
@@ -106,12 +94,6 @@ const Login: NextPage = () => {
       return;
     }
 
-    const hasUserInState = Boolean(
-      (login as any)?.userId || (login as any)?.userid || (login as any)?.id
-    );
-
-    if (hasUserInState) return;
-
     authCheckStartedRef.current = true;
     let cancelled = false;
 
@@ -120,25 +102,25 @@ const Login: NextPage = () => {
       .then((res) => {
         if (cancelled || isRedirectingRef.current) return;
         const data = res?.data;
-        const userObj = data?.user || data;
+        const userObj = data?.user;
         const isAuthenticated = Boolean(
-          userObj?.userId || userObj?.userid || userObj?.id
+          res.status === 200 &&
+            userObj &&
+            (userObj.userId || userObj.userid || userObj.id)
         );
 
         if (isAuthenticated) {
           isRedirectingRef.current = true;
-          if (userObj && typeof userObj === "object") {
-            setLogin((prev: any) => ({
-              ...prev,
-              ...userObj,
-              workspaces: data?.workspaces ?? prev?.workspaces ?? [],
-            }));
-          }
+          setLogin((prev: any) => ({
+            ...prev,
+            ...userObj,
+            workspaces: Array.isArray(data?.workspaces) ? data.workspaces : [],
+          }));
           router.replace(getSafeRedirectTarget(router.query.next));
         }
       })
       .catch(() => {
-        // Niezalogowany — zostajemy na /login
+        // Brak sesji (np. 401 po wylogowaniu) — zostajemy na /login
       });
 
     return () => {
