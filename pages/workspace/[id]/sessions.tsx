@@ -72,6 +72,15 @@ function getSessionUserAvatar(
   return "/default-avatar.jpg";
 }
 
+function extractUsersList(payload: any): any[] {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.users)) return payload.users;
+  if (Array.isArray(payload?.members)) return payload.members;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.message?.users)) return payload.message.users;
+  return [];
+}
+
 export const getServerSideProps = withPermissionCheckSsr(
   async ({ query, req }) => {
     const currentDate = new Date();
@@ -130,7 +139,7 @@ export const getServerSideProps = withPermissionCheckSsr(
         const role = user.roles[0];
         const sessionTypes = ["shift", "training", "event", "other"];
         const permissions = Array.isArray(role.permissions) ? role.permissions : [];
-        const visibleTypes = sessionTypes.filter(type =>
+        const visibleTypes = sessionTypes.filter((type) =>
           permissions.includes(`sessions_${type}_see`)
         );
 
@@ -336,13 +345,14 @@ const Home: pageWithLayout<pageProps> = (props) => {
       (s: any) =>
         new Date(s.date).toDateString() === selectedDate.toDateString() &&
         (selectedTypes.size === 0 || selectedTypes.has(s.type || "other")) &&
-        (!mySessionsOnly || (
+        (!mySessionsOnly ||
           s.ownerId?.toString() === login?.userId?.toString() ||
-          (Array.isArray(s.users) && s.users.some((u: any) =>
-            u.userid?.toString() === login?.userId?.toString() ||
-            u.user?.userid?.toString() === login?.userId?.toString()
-          ))
-        ))
+          (Array.isArray(s.users) &&
+            s.users.some(
+              (u: any) =>
+                u.userid?.toString() === login?.userId?.toString() ||
+                u.user?.userid?.toString() === login?.userId?.toString()
+            )))
     )
     .sort(
       (a: any, b: any) =>
@@ -466,13 +476,16 @@ const Home: pageWithLayout<pageProps> = (props) => {
   }, [router.query.refresh]);
 
   const loadWorkspaceMembers = async () => {
+    const wsId = Array.isArray(router.query.id) ? router.query.id[0] : router.query.id;
+    if (!wsId) return;
+
     try {
-      const response = await axios.get(
-        `/api/workspace/${router.query.id}/users`
-      );
-      setWorkspaceMembers(Array.isArray(response.data) ? response.data : []);
+      const response = await axios.get(`/api/workspace/${wsId}/users`);
+      const members = extractUsersList(response.data);
+      setWorkspaceMembers(members);
     } catch (error) {
       console.error("Failed to load workspace members:", error);
+      setWorkspaceMembers([]);
     }
   };
 
@@ -729,17 +742,23 @@ const Home: pageWithLayout<pageProps> = (props) => {
                     ? (session.sessionType.slots as any[])
                     : [];
                   const sessionUsers = Array.isArray(session.users) ? session.users : [];
-                  const primaryHostUser = sessionUsers.find((u: any) => {
-                    const slot = sessionSlots.find((s: any) => s.id === u.roleID);
-                    return slot?.hostRole === "primary";
-                  }) || null;
-                  const secondaryHostUser = sessionUsers.find((u: any) => {
-                    const slot = sessionSlots.find((s: any) => s.id === u.roleID);
-                    return slot?.hostRole === "secondary";
-                  }) || null;
-                  const primaryUserId = (primaryHostUser?.user?.userid || primaryHostUser?.userid)?.toString();
+                  const primaryHostUser =
+                    sessionUsers.find((u: any) => {
+                      const slot = sessionSlots.find((s: any) => s.id === u.roleID);
+                      return slot?.hostRole === "primary";
+                    }) || null;
+                  const secondaryHostUser =
+                    sessionUsers.find((u: any) => {
+                      const slot = sessionSlots.find((s: any) => s.id === u.roleID);
+                      return slot?.hostRole === "secondary";
+                    }) || null;
+                  const primaryUserId = (
+                    primaryHostUser?.user?.userid || primaryHostUser?.userid
+                  )?.toString();
                   const primaryPicture = primaryHostUser?.user?.picture || null;
-                  const secondaryUserId = (secondaryHostUser?.user?.userid || secondaryHostUser?.userid)?.toString();
+                  const secondaryUserId = (
+                    secondaryHostUser?.user?.userid || secondaryHostUser?.userid
+                  )?.toString();
                   const secondaryPicture = secondaryHostUser?.user?.picture || null;
 
                   return (
@@ -790,11 +809,14 @@ const Home: pageWithLayout<pageProps> = (props) => {
                                   Concluded
                                 </span>
                               )}
-                              {!isConcluded && statues && statues.has(session.id) && statues.get(session.id) !== "Open" && (
-                                <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-1 rounded text-xs font-medium flex-shrink-0">
-                                  {statues.get(session.id)}
-                                </span>
-                              )}
+                              {!isConcluded &&
+                                statues &&
+                                statues.has(session.id) &&
+                                statues.get(session.id) !== "Open" && (
+                                  <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-1 rounded text-xs font-medium flex-shrink-0">
+                                    {statues.get(session.id)}
+                                  </span>
+                                )}
                             </div>
 
                             <div className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400 w-full">
@@ -812,7 +834,9 @@ const Home: pageWithLayout<pageProps> = (props) => {
                               <div className="flex items-center gap-1 min-w-0">
                                 <IconUserCircle className="w-4 h-4 flex-shrink-0" />
                                 <span className="truncate">
-                                  {primaryHostUser?.user?.username || primaryHostUser?.username || "Unclaimed"}
+                                  {primaryHostUser?.user?.username ||
+                                    primaryHostUser?.username ||
+                                    "Unclaimed"}
                                 </span>
                               </div>
                             </div>
@@ -834,8 +858,7 @@ const Home: pageWithLayout<pageProps> = (props) => {
                                     )}
                                     className="w-7 h-7 rounded-full object-cover"
                                     onError={(e) => {
-                                      e.currentTarget.src =
-                                        "/default-avatar.jpg";
+                                      e.currentTarget.src = "/default-avatar.jpg";
                                     }}
                                   />
                                 </div>
@@ -855,8 +878,7 @@ const Home: pageWithLayout<pageProps> = (props) => {
                                     )}
                                     className="w-7 h-7 rounded-full object-cover"
                                     onError={(e) => {
-                                      e.currentTarget.src =
-                                        "/default-avatar.jpg";
+                                      e.currentTarget.src = "/default-avatar.jpg";
                                     }}
                                   />
                                 </div>
@@ -921,9 +943,18 @@ const Home: pageWithLayout<pageProps> = (props) => {
                 }
               }}
               workspaceMembers={workspaceMembers}
-              canManage={canManageSession(workspace?.yourPermission || [], selectedSession?.type)}
-              canAddNotes={canAddNotes(workspace?.yourPermission || [], selectedSession?.type)}
-              canEditConcluded={canEditConcluded(workspace?.yourPermission || [], selectedSession?.type)}
+              canManage={canManageSession(
+                workspace?.yourPermission || [],
+                selectedSession?.type
+              )}
+              canAddNotes={canAddNotes(
+                workspace?.yourPermission || [],
+                selectedSession?.type
+              )}
+              canEditConcluded={canEditConcluded(
+                workspace?.yourPermission || [],
+                selectedSession?.type
+              )}
               sessionColors={sessionColors}
               colorsReady={!colorsLoading}
               currentUserRankId={props.currentUserRankId}
