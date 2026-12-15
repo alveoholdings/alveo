@@ -129,10 +129,11 @@ export const getServerSideProps = withPermissionCheckSsr(
       if (user && user.roles?.[0] && !isAdmin) {
         const role = user.roles[0];
         const sessionTypes = ["shift", "training", "event", "other"];
-        const visibleTypes = sessionTypes.filter(type => 
-          role.permissions.includes(`sessions_${type}_see`)
+        const permissions = Array.isArray(role.permissions) ? role.permissions : [];
+        const visibleTypes = sessionTypes.filter(type =>
+          permissions.includes(`sessions_${type}_see`)
         );
-        
+
         if (visibleTypes.length > 0) {
           filteredSessions = allSessions.filter((session) =>
             visibleTypes.includes(session.type || "other")
@@ -188,16 +189,20 @@ export const getServerSideProps = withPermissionCheckSsr(
       });
 
       const sessionsHosted = allSessionParticipations.filter((participation) => {
-          const sessionSlots = participation.session.sessionType.slots as any[];
-          const matchingSlot = sessionSlots.find((s: any) => s.id === participation.roleID);
-          return matchingSlot?.hostRole === "primary" || matchingSlot?.hostRole === "secondary";
-        }).length;
+        const sessionSlots = Array.isArray(participation.session?.sessionType?.slots)
+          ? (participation.session.sessionType.slots as any[])
+          : [];
+        const matchingSlot = sessionSlots.find((s: any) => s.id === participation.roleID);
+        return matchingSlot?.hostRole === "primary" || matchingSlot?.hostRole === "secondary";
+      }).length;
 
       const sessionsAttended = allSessionParticipations.filter((participation) => {
-          const sessionSlots = participation.session.sessionType.slots as any[];
-          const matchingSlot = sessionSlots.find((s: any) => s.id === participation.roleID);
-          return !matchingSlot?.hostRole;
-        }).length;
+        const sessionSlots = Array.isArray(participation.session?.sessionType?.slots)
+          ? (participation.session.sessionType.slots as any[])
+          : [];
+        const matchingSlot = sessionSlots.find((s: any) => s.id === participation.roleID);
+        return !matchingSlot?.hostRole;
+      }).length;
 
       userSessionMetrics = {
         sessionsHosted,
@@ -258,324 +263,6 @@ const getWeekDates = (monday: Date): Date[] => {
   return dates;
 };
 
-const WeeklyCalendar: React.FC<{
-  currentWeek: Date;
-  sessions: (Session & {
-    owner: user;
-    sessionType: SessionType;
-    users?: ({
-      user: user;
-    } & {
-      userid: bigint;
-      sessionid: string;
-      roleID: string;
-      slot: number;
-    })[];
-  })[];
-  canManage?: boolean;
-  onEditSession?: (sessionId: string) => void;
-  onSessionClick?: (session: any) => void;
-  workspaceId?: string | number;
-  onWeekChange?: (newWeek: Date) => void;
-  canCreateSession?: boolean;
-  onCreateSession?: () => void;
-  selectedDateProp?: Date;
-  onSelectedDateChange?: (d: Date) => void;
-  statues?: Map<string, string>;
-}> = ({
-  currentWeek,
-  sessions,
-  canManage,
-  onEditSession,
-  onSessionClick,
-  workspaceId,
-  onWeekChange,
-  canCreateSession,
-  onCreateSession,
-  selectedDateProp,
-  onSelectedDateChange,
-  statues,
-}) => {
-  const { getSessionTypeColor, getRecurringColor, getTextColorForBackground } =
-    useSessionColors(workspaceId);
-  const [workspace] = useRecoilState(workspacestate);
-
-  const [selectedDate, setSelectedDate] = useState<Date>(() => {
-    const today = new Date();
-    const monday = getMonday(currentWeek);
-    const weekDates = getWeekDates(monday);
-    const todayInWeek = weekDates.find(
-      (date) => date.toDateString() === today.toDateString()
-    );
-
-    return selectedDateProp || todayInWeek || weekDates[0];
-  });
-
-  useEffect(() => {
-    if (selectedDateProp) {
-      setSelectedDate(new Date(selectedDateProp));
-    }
-  }, [selectedDateProp]);
-
-  const sessionsByDate = sessions.reduce(
-    (acc: { [key: string]: any[] }, session) => {
-      const sessionDate = new Date(session.date);
-      const localDateKey = sessionDate.toLocaleDateString();
-      if (!acc[localDateKey]) {
-        acc[localDateKey] = [];
-      }
-      acc[localDateKey].push(session);
-      return acc;
-    },
-    {}
-  );
-
-  const selectedDateSessions =
-    sessionsByDate[selectedDate.toLocaleDateString()] || [];
-  useEffect(() => {
-    const newWeekDates = getWeekDates(getMonday(currentWeek));
-    const today = new Date();
-    const todayInNewWeek = newWeekDates.find(
-      (date) => date.toDateString() === today.toDateString()
-    );
-
-    if (selectedDateProp) {
-      return;
-    }
-
-    if (todayInNewWeek) {
-      setSelectedDate(todayInNewWeek);
-      onSelectedDateChange?.(todayInNewWeek);
-    } else {
-      setSelectedDate(newWeekDates[0]);
-      onSelectedDateChange?.(newWeekDates[0]);
-    }
-  }, [currentWeek]);
-
-  return (
-    <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border-b border-zinc-200 dark:border-zinc-700 gap-3">
-        <div className="flex items-center justify-center gap-2">
-          <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300 min-w-[120px] text-center">
-            {(() => {
-              const monday = getMonday(currentWeek);
-              const sunday = new Date(monday);
-              sunday.setDate(monday.getDate() + 6);
-              return `${monday.toLocaleDateString("en-US", {
-                month: "long",
-                year: "numeric",
-              })}`;
-            })()}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-center gap-2">
-          <button
-            onClick={() => {
-              const today = new Date();
-              onWeekChange?.(today);
-              setSelectedDate(today);
-              onSelectedDateChange?.(today);
-            }}
-            className="px-3 py-1 text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 rounded-md transition-colors"
-          >
-            Today
-          </button>
-        </div>
-      </div>
-
-      <div className="p-4">
-        {selectedDateSessions.length > 0 ? (
-          <div className="relative">
-            <div className="h-64 overflow-y-auto space-y-3 pr-2">
-              {selectedDateSessions
-                .sort(
-                  (a, b) =>
-                    new Date(a.date).getTime() - new Date(b.date).getTime()
-                )
-                .map((session: any) => {
-                  const isRecurring = session.scheduleId !== null;
-                  const now = new Date();
-                  const sessionStart = new Date(session.date);
-                  const sessionDuration = session.duration || 30;
-                  const sessionEnd = new Date(
-                    sessionStart.getTime() + sessionDuration * 60 * 1000
-                  );
-                  const isActive = now >= sessionStart && now <= sessionEnd;
-                  const isConcluded = now > sessionEnd;
-                  const sessionSlots = (session.sessionType?.slots || []) as any[];
-                  const primaryHostUser = session.users?.find((u: any) => {
-                    const slot = sessionSlots.find((s: any) => s.id === u.roleID);
-                    return slot?.hostRole === "primary";
-                  }) || null;
-                  const secondaryHostUser = session.users?.find((u: any) => {
-                    const slot = sessionSlots.find((s: any) => s.id === u.roleID);
-                    return slot?.hostRole === "secondary";
-                  }) || null;
-                  const primaryUserId = (primaryHostUser?.user?.userid || primaryHostUser?.userid)?.toString();
-                  const primaryPicture = primaryHostUser?.user?.picture || null;
-                  const secondaryUserId = (secondaryHostUser?.user?.userid || secondaryHostUser?.userid)?.toString();
-                  const secondaryPicture = secondaryHostUser?.user?.picture || null;
-
-                  return (
-                    <div
-                      key={session.id}
-                      className={`rounded-xl p-4 cursor-pointer transition-all group transform hover:-translate-y-0.5 shadow-sm border min-w-[260px] h-[110px] ${
-                        isActive
-                          ? "border-emerald-200 dark:border-emerald-600/50"
-                          : "bg-white border border-zinc-200 dark:bg-zinc-900/30 dark:border-zinc-800/60"
-                      } backdrop-blur-sm`}
-                      onClick={() => onSessionClick?.(session)}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between w-full">
-                            <h4 className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-white truncate mb-0">
-                              {session.name || session.sessionType.name}
-                            </h4>
-
-                            <div className="flex items-center gap-1 ml-2 z-10 flex-shrink-0 relative left-2 group-hover:left-0 transition-all">
-                              {primaryHostUser && (
-                                <div
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center ${getRandomBg(
-                                    primaryUserId!
-                                  )}`}
-                                >
-                                  <img
-                                    src={getSessionUserAvatar(
-                                      workspaceId,
-                                      primaryUserId,
-                                      primaryPicture
-                                    )}
-                                    className="w-7 h-7 rounded-full object-cover border-2 border-white dark:border-zinc-800"
-                                    onError={(e) => {
-                                      e.currentTarget.src =
-                                        "/default-avatar.jpg";
-                                    }}
-                                  />
-                                </div>
-                              )}
-
-                              {secondaryHostUser && (
-                                <div
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center ${getRandomBg(
-                                    secondaryUserId!
-                                  )} ${primaryHostUser ? "-ml-2" : ""}`}
-                                >
-                                  <img
-                                    src={getSessionUserAvatar(
-                                      workspaceId,
-                                      secondaryUserId,
-                                      secondaryPicture
-                                    )}
-                                    className="w-7 h-7 rounded-full object-cover border-2 border-white dark:border-zinc-800"
-                                    onError={(e) => {
-                                      e.currentTarget.src =
-                                        "/default-avatar.jpg";
-                                    }}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 mb-2 flex-wrap">
-                            {isActive && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 animate-pulse">
-                                • LIVE
-                              </span>
-                            )}
-                            {session.type && (
-                              <span
-                                className={`${getSessionTypeColor(
-                                  session.type
-                                )} ${getTextColorForBackground(
-                                  getSessionTypeColor(session.type)
-                                )} px-2 py-1 rounded text-xs font-medium`}
-                              >
-                                {session.type.charAt(0).toUpperCase() +
-                                  session.type.slice(1)}
-                              </span>
-                            )}
-                            {session.sessionTag && (
-                              <span
-                                className={`${session.sessionTag.color} text-white px-2 py-1 rounded text-xs font-medium`}
-                              >
-                                {session.sessionTag.name}
-                              </span>
-                            )}
-                            {isConcluded && (
-                              <span className="bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-400 px-2 py-1 rounded text-xs font-medium">
-                                Concluded
-                              </span>
-                            )}
-                            {!isConcluded && statues && statues.has(session.id) && statues.get(session.id) !== "Open" && (
-                              <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-1 rounded text-xs font-medium">
-                                {statues.get(session.id)}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-4 text-sm text-zinc-600 dark:text-zinc-400">
-                            <div className="flex items-center gap-1">
-                              <IconClock className="w-4 h-4" />
-                              {new Date(session.date).toLocaleTimeString(
-                                undefined,
-                                {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  hour12: true,
-                                }
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <IconUserCircle className="w-4 h-4" />
-                              {primaryHostUser?.user?.username || primaryHostUser?.username || "Unclaimed"}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="relative">
-                          {canManageSession(workspace?.yourPermission || [], session.type) && onEditSession && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onEditSession(session.id);
-                              }}
-                              className="absolute top-1 right-1 p-1.5 bg-white dark:bg-zinc-700 text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors opacity-0 group-hover:opacity-100 rounded-full shadow-sm border border-zinc-200 dark:border-zinc-600 z-20"
-                              title="Edit session"
-                            >
-                              <IconEdit className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-            <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-zinc-900 to-transparent" />
-          </div>
-        ) : (
-          <div className="h-64 flex items-center justify-center">
-            <div className="text-center">
-              <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-                <IconCalendarEvent className="w-8 h-8 text-primary" />
-              </div>
-              <h3 className="text-lg font-medium text-zinc-900 dark:text-white mb-2">
-                No Sessions Scheduled
-              </h3>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                There are no sessions scheduled for this date.
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
 type pageProps = {
   allSessions: (Session & {
     owner: user;
@@ -601,7 +288,9 @@ const Home: pageWithLayout<pageProps> = (props) => {
   const [login, setLogin] = useRecoilState(loginState);
   const [workspace, setWorkspace] = useRecoilState(workspacestate);
   const [currentWeek, setCurrentWeek] = useState<Date>(new Date());
-  const [allSessions, setAllSessions] = useState<any[]>(props.allSessions);
+  const [allSessions, setAllSessions] = useState<any[]>(
+    Array.isArray(props.allSessions) ? props.allSessions : []
+  );
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const today = new Date();
     const monday = getMonday(currentWeek);
@@ -613,7 +302,7 @@ const Home: pageWithLayout<pageProps> = (props) => {
     return todayInWeek || weekDates[0];
   });
   const [loading, setLoading] = useState(false);
-  const text = useMemo(() => randomText(login.displayname), []);
+  const text = useMemo(() => randomText(login?.displayname), [login?.displayname]);
   const [statues, setStatues] = useState(new Map<string, string>());
   const [selectedSession, setSelectedSession] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -633,9 +322,6 @@ const Home: pageWithLayout<pageProps> = (props) => {
     getSessionTypeColor,
     getTextColorForBackground,
   } = useSessionColors(workspaceIdForColors);
-  const { userSessionMetrics } = props;
-
-
 
   const monday = getMonday(currentWeek);
   const weekDates = getWeekDates(monday);
@@ -643,17 +329,19 @@ const Home: pageWithLayout<pageProps> = (props) => {
   const isTodaySelected =
     selectedDate.toDateString() === new Date().toDateString();
 
-  const selectedDateSessions = allSessions
+  const safeSessions = Array.isArray(allSessions) ? allSessions : [];
+
+  const selectedDateSessions = safeSessions
     .filter(
       (s: any) =>
         new Date(s.date).toDateString() === selectedDate.toDateString() &&
         (selectedTypes.size === 0 || selectedTypes.has(s.type || "other")) &&
         (!mySessionsOnly || (
-          s.ownerId?.toString() === login.userId.toString() ||
-          s.users?.some((u: any) =>
-            u.userid?.toString() === login.userId.toString() ||
-            u.user?.userid?.toString() === login.userId.toString()
-          )
+          s.ownerId?.toString() === login?.userId?.toString() ||
+          (Array.isArray(s.users) && s.users.some((u: any) =>
+            u.userid?.toString() === login?.userId?.toString() ||
+            u.user?.userid?.toString() === login?.userId?.toString()
+          ))
         ))
     )
     .sort(
@@ -662,8 +350,8 @@ const Home: pageWithLayout<pageProps> = (props) => {
     );
 
   const handleEditSession = async (sessionId: string) => {
-    const session = allSessions.find(s => s.id === sessionId);
-    
+    const session = safeSessions.find((s) => s.id === sessionId);
+
     if (session?.scheduleId) {
       setSessionToEdit(session);
       setIsPatternEditDialogOpen(true);
@@ -695,16 +383,16 @@ const Home: pageWithLayout<pageProps> = (props) => {
       );
 
       if (deleteAll) {
-        const session = allSessions.find((s) => s.id === sessionId);
+        const session = safeSessions.find((s) => s.id === sessionId);
         if (session?.scheduleId) {
           toast.success("All sessions in series deleted successfully");
           setAllSessions(
-            allSessions.filter((s) => s.scheduleId !== session.scheduleId)
+            safeSessions.filter((s) => s.scheduleId !== session.scheduleId)
           );
         }
       } else {
         toast.success("Session deleted successfully");
-        setAllSessions(allSessions.filter((s) => s.id !== sessionId));
+        setAllSessions(safeSessions.filter((s) => s.id !== sessionId));
       }
       await loadSessionsForDate(selectedDate);
     } catch (error: any) {
@@ -722,18 +410,19 @@ const Home: pageWithLayout<pageProps> = (props) => {
       endOfDay.setHours(23, 59, 59, 999);
       const startISO = startOfDay.toISOString();
       const endISO = endOfDay.toISOString();
-      const endpoint = includeHistory ? 'all' : 'upcoming';
+      const endpoint = includeHistory ? "all" : "upcoming";
       const response = await axios.get(
         `/api/workspace/${router.query.id}/sessions/${endpoint}?startDate=${startISO}&endDate=${endISO}`
       );
       const sessions = Array.isArray(response.data) ? response.data : [];
       setAllSessions((prevSessions) => {
-        const otherDateSessions = prevSessions.filter(
+        const prevSafe = Array.isArray(prevSessions) ? prevSessions : [];
+        const otherDateSessions = prevSafe.filter(
           (s: any) => new Date(s.date).toDateString() !== date.toDateString()
         );
         return [...otherDateSessions, ...sessions];
       });
-      
+
       return sessions;
     } catch (error) {
       console.error("Failed to load sessions:", error);
@@ -748,7 +437,7 @@ const Home: pageWithLayout<pageProps> = (props) => {
       loadSessionsForDate(selectedDate);
     }
   }, [router.query.id, selectedDate, showHistory]);
-  
+
   useEffect(() => {
     const newWeekDates = getWeekDates(getMonday(currentWeek));
     const today = new Date();
@@ -766,7 +455,7 @@ const Home: pageWithLayout<pageProps> = (props) => {
       setShowHistory(newDateMidnight < todayMidnight);
     }
   }, [currentWeek]);
-  
+
   useEffect(() => {
     if (router.query.refresh === "true" && selectedDate) {
       loadSessionsForDate(selectedDate);
@@ -776,16 +465,12 @@ const Home: pageWithLayout<pageProps> = (props) => {
     }
   }, [router.query.refresh]);
 
-  const refreshAllSessions = () => {
-    loadSessionsForDate(selectedDate);
-  };
-
   const loadWorkspaceMembers = async () => {
     try {
       const response = await axios.get(
         `/api/workspace/${router.query.id}/users`
       );
-      setWorkspaceMembers(response.data);
+      setWorkspaceMembers(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Failed to load workspace members:", error);
     }
@@ -795,44 +480,31 @@ const Home: pageWithLayout<pageProps> = (props) => {
     if (router.query.id) {
       loadWorkspaceMembers();
     }
-  }, [router.query.id, workspace.yourPermission]);
-
-  const endSession = async (id: string) => {
-    const axiosPromise = axios.delete(
-      `/api/workspace/${router.query.id}/sessions/manage/${id}/end`,
-      {}
-    );
-
-    toast.promise(axiosPromise, {
-      loading: "Ending session...",
-      success: () => {
-        loadSessionsForDate(selectedDate);
-        return "Session ended successfully";
-      },
-      error: "Failed to end session",
-    });
-  };
+  }, [router.query.id, workspace?.yourPermission]);
 
   useEffect(() => {
     const getAllStatues = async () => {
       const newStatues = new Map<string, string>();
-      for (const session of allSessions) {
+      for (const session of safeSessions) {
         const sessionStart = new Date(session.date).getTime();
         const sessionDuration = session.duration || 30;
-        const sessionEnd = sessionStart + (sessionDuration * 60 * 1000);
+        const sessionEnd = sessionStart + sessionDuration * 60 * 1000;
         const now = new Date().getTime();
         const minutesFromStart = (now - sessionStart) / 1000 / 60;
         if (now > sessionEnd) {
           newStatues.set(session.id, "Concluded");
         } else {
           let foundStatus = false;
-          for (const e of session.sessionType.statues.sort((a: any, b: any) => {
+          const rawStatues = Array.isArray(session?.sessionType?.statues)
+            ? [...session.sessionType.statues]
+            : [];
+          for (const e of rawStatues.sort((a: any, b: any) => {
             const object = JSON.parse(JSON.stringify(a));
             const object2 = JSON.parse(JSON.stringify(b));
-            return object2.timeAfter - object.timeAfter;
+            return (object2?.timeAfter ?? 0) - (object?.timeAfter ?? 0);
           })) {
             const slot = JSON.parse(JSON.stringify(e));
-            if (minutesFromStart >= slot.timeAfter) {
+            if (slot && minutesFromStart >= slot.timeAfter) {
               newStatues.set(session.id, slot.name);
               foundStatus = true;
               break;
@@ -855,422 +527,422 @@ const Home: pageWithLayout<pageProps> = (props) => {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
       <div className="pagePadding">
-      <Toaster position="bottom-center" />
-      <div>
-        <div className="flex items-center gap-3 mb-6">
-          <div>
-            <h1 className="text-2xl font-medium text-zinc-900 dark:text-white">
-              Sessions
-            </h1>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-              Plan, schedule, and manage sessions for your group
-            </p>
+        <Toaster position="bottom-center" />
+        <div>
+          <div className="flex items-center gap-3 mb-6">
+            <div>
+              <h1 className="text-2xl font-medium text-zinc-900 dark:text-white">
+                Sessions
+              </h1>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                Plan, schedule, and manage sessions for your group
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="mb-6">
-          <div className="flex items-center">
-            <div className="w-full sm:max-w-lg sm:mx-auto flex items-center gap-3">
-                  <button
-                    onClick={() => {
-                      const previousWeek = new Date(currentWeek);
-                      previousWeek.setDate(currentWeek.getDate() - 7);
-                      setCurrentWeek(previousWeek);
-                    }}
-                    className="p-1.5 sm:p-2 rounded-md bg-white dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800/40 text-zinc-700 dark:text-zinc-200 transition-colors"
-                    title="Previous week"
-                  >
-                    <IconChevronLeft className="w-4 h-4" />
-                  </button>
+          <div className="mb-6">
+            <div className="flex items-center">
+              <div className="w-full sm:max-w-lg sm:mx-auto flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    const previousWeek = new Date(currentWeek);
+                    previousWeek.setDate(currentWeek.getDate() - 7);
+                    setCurrentWeek(previousWeek);
+                  }}
+                  className="p-1.5 sm:p-2 rounded-md bg-white dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800/40 text-zinc-700 dark:text-zinc-200 transition-colors"
+                  title="Previous week"
+                >
+                  <IconChevronLeft className="w-4 h-4" />
+                </button>
 
-                  <div className="flex-1">
-                    <div className="grid grid-cols-7 items-center gap-1 sm:gap-2 py-1 px-2">
-                      {weekDates.map((date, index) => {
-                        const isToday =
-                          date.toDateString() === new Date().toDateString();
-                        const isSelected =
-                          date.toDateString() === selectedDate.toDateString();
+                <div className="flex-1">
+                  <div className="grid grid-cols-7 items-center gap-1 sm:gap-2 py-1 px-2">
+                    {weekDates.map((date, index) => {
+                      const isToday =
+                        date.toDateString() === new Date().toDateString();
+                      const isSelected =
+                        date.toDateString() === selectedDate.toDateString();
 
-                        return (
-                          <button
-                            key={date.toDateString()}
-                            onClick={() => {
-                              setSelectedDate(date);
-                              const today = new Date();
-                              today.setHours(0, 0, 0, 0);
-                              const d = new Date(date);
-                              d.setHours(0, 0, 0, 0);
-                              setShowHistory(d < today);
-                            }}
-                            className={`flex flex-col items-center justify-center w-full py-1.5 sm:py-2 px-1 sm:px-3 rounded-xl transition-all transform hover:scale-105 focus:outline-none border ${
+                      return (
+                        <button
+                          key={date.toDateString()}
+                          onClick={() => {
+                            setSelectedDate(date);
+                            const today = new Date();
+                            today.setHours(0, 0, 0, 0);
+                            const d = new Date(date);
+                            d.setHours(0, 0, 0, 0);
+                            setShowHistory(d < today);
+                          }}
+                          className={`flex flex-col items-center justify-center w-full py-1.5 sm:py-2 px-1 sm:px-3 rounded-xl transition-all transform hover:scale-105 focus:outline-none border ${
+                            isSelected
+                              ? "bg-primary text-white border-primary shadow-lg"
+                              : isToday
+                              ? "bg-zinc-800 text-white border-zinc-700"
+                              : "bg-white dark:bg-zinc-800/50 text-zinc-900 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800/40"
+                          }`}
+                        >
+                          <span className="text-[10px] uppercase tracking-wide opacity-80">
+                            {dayNamesShort[index]}
+                          </span>
+                          <span
+                            className={`mt-1 text-xs sm:text-sm font-semibold ${
                               isSelected
-                                ? "bg-primary text-white border-primary shadow-lg"
-                                : isToday
-                                ? "bg-zinc-800 text-white border-zinc-700"
-                                : "bg-white dark:bg-zinc-800/50 text-zinc-900 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800/40"
+                                ? "text-white"
+                                : "text-zinc-900 dark:text-zinc-200"
                             }`}
                           >
-                            <span className="text-[10px] uppercase tracking-wide opacity-80">
-                              {dayNamesShort[index]}
-                            </span>
-                            <span
-                              className={`mt-1 text-xs sm:text-sm font-semibold ${
-                                isSelected
-                                  ? "text-white"
-                                  : "text-zinc-900 dark:text-zinc-200"
-                              }`}
-                            >
-                              {date.getDate()}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                            {date.getDate()}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
+                </div>
 
-                  <button
-                    onClick={() => {
-                      const nextWeek = new Date(currentWeek);
-                      nextWeek.setDate(currentWeek.getDate() + 7);
-                      setCurrentWeek(nextWeek);
-                    }}
-                    className="p-1.5 sm:p-2 rounded-md bg-white dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800/40 text-zinc-700 dark:text-zinc-200 transition-colors"
-                    title="Next week"
-                  >
-                    <IconChevronRight className="w-4 h-4" />
-                  </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-8">
-          <div className="mb-4 flex flex-col gap-2">
-            <div className="font-semibold text-zinc-900 dark:text-white text-left leading-tight text-lg sm:text-3xl">
-              {isTodaySelected ? (
-                "Today"
-              ) : (
-                <>
-                  <span className="sm:hidden">
-                    {selectedDate.toLocaleDateString("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {selectedDate.toLocaleDateString("en-US", {
-                      weekday: "long",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowHistory(!showHistory)}
-                className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                  showHistory
-                    ? "bg-primary text-white"
-                    : "bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600"
-                }`}
-                title={showHistory ? "Showing all sessions" : "Showing recent and upcoming sessions"}
-              >
-                {showHistory ? "Hide History" : "Show History"}
-              </button>
-              <button
-                onClick={() => setMySessionsOnly(!mySessionsOnly)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                  mySessionsOnly
-                    ? "bg-primary text-white"
-                    : "bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600"
-                }`}
-                title="Show only sessions you are hosting or participating in"
-              >
-                <span
-                  className={`inline-block w-3 h-3 rounded-full border-2 transition-colors ${
-                    mySessionsOnly
-                      ? "bg-white border-white"
-                      : "border-zinc-400 dark:border-zinc-500"
-                  }`}
-                />
-                My Sessions
-              </button>
-              {canCreateAnySession(workspace.yourPermission) && (
                 <button
-                  onClick={() =>
-                    router.push(`/workspace/${router.query.id}/sessions/new`)
-                  }
-                  className="ml-auto inline-flex items-center justify-center px-3 py-1.5 sm:px-4 sm:py-2 shadow-sm text-xs sm:text-sm font-medium rounded-md text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors"
+                  onClick={() => {
+                    const nextWeek = new Date(currentWeek);
+                    nextWeek.setDate(currentWeek.getDate() + 7);
+                    setCurrentWeek(nextWeek);
+                  }}
+                  className="p-1.5 sm:p-2 rounded-md bg-white dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800/40 text-zinc-700 dark:text-zinc-200 transition-colors"
+                  title="Next week"
                 >
-                  <IconPlus className="w-4 h-4 sm:mr-2" />
-                  <span className="hidden sm:inline">New Session</span>
-                  <span className="sm:hidden">New</span>
+                  <IconChevronRight className="w-4 h-4" />
                 </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1 flex-wrap">
-              {(["shift", "training", "event", "other"] as const).map((type) => {
-                const tagColor = getSessionTypeColor(type);
-                const tagTextColor = getTextColorForBackground(tagColor);
-                const isActive = selectedTypes.has(type);
-                return (
-                  <button
-                    key={type}
-                    onClick={() => {
-                      setSelectedTypes((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(type)) {
-                          next.delete(type);
-                        } else {
-                          next.add(type);
-                        }
-                        return next;
-                      });
-                    }}
-                    className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
-                      isActive
-                        ? `${tagColor} ${tagTextColor}`
-                        : "bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600 opacity-60"
-                    }`}
-                  >
-                    {type.charAt(0).toUpperCase() + type.slice(1)}
-                  </button>
-                );
-              })}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap -mx-2 gap-y-4">
-            {selectedDateSessions.length > 0 ? (
-              selectedDateSessions.map((session: any) => {
-                const isRecurring = session.scheduleId !== null;
-                const now = new Date();
-                const sessionStart = new Date(session.date);
-                const sessionDuration = session.duration || 30;
-                const sessionEnd = new Date(
-                  sessionStart.getTime() + sessionDuration * 60 * 1000
-                );
-                const isActive = now >= sessionStart && now <= sessionEnd;
-                const isConcluded = now > sessionEnd;
-                const sessionSlots = (session.sessionType?.slots || []) as any[];
-                const primaryHostUser = session.users?.find((u: any) => {
-                  const slot = sessionSlots.find((s: any) => s.id === u.roleID);
-                  return slot?.hostRole === "primary";
-                }) || null;
-                const secondaryHostUser = session.users?.find((u: any) => {
-                  const slot = sessionSlots.find((s: any) => s.id === u.roleID);
-                  return slot?.hostRole === "secondary";
-                }) || null;
-                const primaryUserId = (primaryHostUser?.user?.userid || primaryHostUser?.userid)?.toString();
-                const primaryPicture = primaryHostUser?.user?.picture || null;
-                const secondaryUserId = (secondaryHostUser?.user?.userid || secondaryHostUser?.userid)?.toString();
-                const secondaryPicture = secondaryHostUser?.user?.picture || null;
-
-                return (
-                  <div className="px-2 w-full sm:w-auto" key={session.id}>
-                    <div
-                      className={`rounded-xl p-4 cursor-pointer transition-all group transform hover:-translate-y-0.5 shadow-sm border w-full sm:w-[260px] h-[110px] flex flex-col overflow-hidden ${
+          <div className="mb-8">
+            <div className="mb-4 flex flex-col gap-2">
+              <div className="font-semibold text-zinc-900 dark:text-white text-left leading-tight text-lg sm:text-3xl">
+                {isTodaySelected ? (
+                  "Today"
+                ) : (
+                  <>
+                    <span className="sm:hidden">
+                      {selectedDate.toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {selectedDate.toLocaleDateString("en-US", {
+                        weekday: "long",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowHistory(!showHistory)}
+                  className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                    showHistory
+                      ? "bg-primary text-white"
+                      : "bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600"
+                  }`}
+                  title={showHistory ? "Showing all sessions" : "Showing recent and upcoming sessions"}
+                >
+                  {showHistory ? "Hide History" : "Show History"}
+                </button>
+                <button
+                  onClick={() => setMySessionsOnly(!mySessionsOnly)}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                    mySessionsOnly
+                      ? "bg-primary text-white"
+                      : "bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600"
+                  }`}
+                  title="Show only sessions you are hosting or participating in"
+                >
+                  <span
+                    className={`inline-block w-3 h-3 rounded-full border-2 transition-colors ${
+                      mySessionsOnly
+                        ? "bg-white border-white"
+                        : "border-zinc-400 dark:border-zinc-500"
+                    }`}
+                  />
+                  My Sessions
+                </button>
+                {canCreateAnySession(workspace?.yourPermission || []) && (
+                  <button
+                    onClick={() =>
+                      router.push(`/workspace/${router.query.id}/sessions/new`)
+                    }
+                    className="ml-auto inline-flex items-center justify-center px-3 py-1.5 sm:px-4 sm:py-2 shadow-sm text-xs sm:text-sm font-medium rounded-md text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors"
+                  >
+                    <IconPlus className="w-4 h-4 sm:mr-2" />
+                    <span className="hidden sm:inline">New Session</span>
+                    <span className="sm:hidden">New</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1 flex-wrap">
+                {(["shift", "training", "event", "other"] as const).map((type) => {
+                  const tagColor = getSessionTypeColor(type);
+                  const tagTextColor = getTextColorForBackground(tagColor);
+                  const isActive = selectedTypes.has(type);
+                  return (
+                    <button
+                      key={type}
+                      onClick={() => {
+                        setSelectedTypes((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(type)) {
+                            next.delete(type);
+                          } else {
+                            next.add(type);
+                          }
+                          return next;
+                        });
+                      }}
+                      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
                         isActive
-                          ? "border-emerald-200 dark:border-emerald-600/50"
-                          : "bg-white border border-zinc-200 dark:bg-zinc-800/50 dark:border-zinc-800/60"
-                      } backdrop-blur-sm`}
-                      onClick={() => handleSessionClick(session)}
+                          ? `${tagColor} ${tagTextColor}`
+                          : "bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600 opacity-60"
+                      }`}
                     >
-                      <div className="flex items-start justify-between mb-auto overflow-hidden">
-                        <div className="flex-1 min-w-0 overflow-hidden">
-                          <div className="flex items-center justify-between w-full">
-                            <h4 className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-white truncate mb-0">
-                              {session.name || session.sessionType.name}
-                            </h4>
-                          </div>
+                      {type.charAt(0).toUpperCase() + type.slice(1)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                          <div className="flex items-center gap-2 mb-2 min-h-[28px] flex-wrap">
-                            {isActive && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 animate-pulse flex-shrink-0">
-                                • LIVE
-                              </span>
-                            )}
-                            {session.type && (
-                              <span
-                                className={`${getSessionTypeColor(
-                                  session.type
-                                )} ${getTextColorForBackground(
-                                  getSessionTypeColor(session.type)
-                                )} px-2 py-1 rounded text-xs font-medium flex-shrink-0`}
-                              >
-                                {session.type.charAt(0).toUpperCase() +
-                                  session.type.slice(1)}
-                              </span>
-                            )}
-                            {session.sessionTag && (
-                              <span
-                                className={`${session.sessionTag.color} text-white px-2 py-1 rounded text-xs font-medium flex-shrink-0`}
-                              >
-                                {session.sessionTag.name}
-                              </span>
-                            )}
-                            {isConcluded && (
-                              <span className="bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-400 px-2 py-1 rounded text-xs font-medium flex-shrink-0">
-                                Concluded
-                              </span>
-                            )}
-                            {!isConcluded && statues && statues.has(session.id) && statues.get(session.id) !== "Open" && (
-                              <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-1 rounded text-xs font-medium flex-shrink-0">
-                                {statues.get(session.id)}
-                              </span>
-                            )}
-                          </div>
+            <div className="flex flex-wrap -mx-2 gap-y-4">
+              {selectedDateSessions.length > 0 ? (
+                selectedDateSessions.map((session: any) => {
+                  const now = new Date();
+                  const sessionStart = new Date(session.date);
+                  const sessionDuration = session.duration || 30;
+                  const sessionEnd = new Date(
+                    sessionStart.getTime() + sessionDuration * 60 * 1000
+                  );
+                  const isActive = now >= sessionStart && now <= sessionEnd;
+                  const isConcluded = now > sessionEnd;
+                  const sessionSlots = Array.isArray(session.sessionType?.slots)
+                    ? (session.sessionType.slots as any[])
+                    : [];
+                  const sessionUsers = Array.isArray(session.users) ? session.users : [];
+                  const primaryHostUser = sessionUsers.find((u: any) => {
+                    const slot = sessionSlots.find((s: any) => s.id === u.roleID);
+                    return slot?.hostRole === "primary";
+                  }) || null;
+                  const secondaryHostUser = sessionUsers.find((u: any) => {
+                    const slot = sessionSlots.find((s: any) => s.id === u.roleID);
+                    return slot?.hostRole === "secondary";
+                  }) || null;
+                  const primaryUserId = (primaryHostUser?.user?.userid || primaryHostUser?.userid)?.toString();
+                  const primaryPicture = primaryHostUser?.user?.picture || null;
+                  const secondaryUserId = (secondaryHostUser?.user?.userid || secondaryHostUser?.userid)?.toString();
+                  const secondaryPicture = secondaryHostUser?.user?.picture || null;
 
-                          <div className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400 w-full">
-                            <div className="flex items-center gap-1 flex-shrink-0">
-                              <IconClock className="w-4 h-4" />
-                              {new Date(session.date).toLocaleTimeString(
-                                undefined,
-                                {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  hour12: true,
-                                }
+                  return (
+                    <div className="px-2 w-full sm:w-auto" key={session.id}>
+                      <div
+                        className={`rounded-xl p-4 cursor-pointer transition-all group transform hover:-translate-y-0.5 shadow-sm border w-full sm:w-[260px] h-[110px] flex flex-col overflow-hidden ${
+                          isActive
+                            ? "border-emerald-200 dark:border-emerald-600/50"
+                            : "bg-white border border-zinc-200 dark:bg-zinc-800/50 dark:border-zinc-800/60"
+                        } backdrop-blur-sm`}
+                        onClick={() => handleSessionClick(session)}
+                      >
+                        <div className="flex items-start justify-between mb-auto overflow-hidden">
+                          <div className="flex-1 min-w-0 overflow-hidden">
+                            <div className="flex items-center justify-between w-full">
+                              <h4 className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-white truncate mb-0">
+                                {session.name || session.sessionType?.name || "Session"}
+                              </h4>
+                            </div>
+
+                            <div className="flex items-center gap-2 mb-2 min-h-[28px] flex-wrap">
+                              {isActive && (
+                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 animate-pulse flex-shrink-0">
+                                  • LIVE
+                                </span>
+                              )}
+                              {session.type && (
+                                <span
+                                  className={`${getSessionTypeColor(
+                                    session.type
+                                  )} ${getTextColorForBackground(
+                                    getSessionTypeColor(session.type)
+                                  )} px-2 py-1 rounded text-xs font-medium flex-shrink-0`}
+                                >
+                                  {session.type.charAt(0).toUpperCase() +
+                                    session.type.slice(1)}
+                                </span>
+                              )}
+                              {session.sessionTag && (
+                                <span
+                                  className={`${session.sessionTag.color} text-white px-2 py-1 rounded text-xs font-medium flex-shrink-0`}
+                                >
+                                  {session.sessionTag.name}
+                                </span>
+                              )}
+                              {isConcluded && (
+                                <span className="bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-400 px-2 py-1 rounded text-xs font-medium flex-shrink-0">
+                                  Concluded
+                                </span>
+                              )}
+                              {!isConcluded && statues && statues.has(session.id) && statues.get(session.id) !== "Open" && (
+                                <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-1 rounded text-xs font-medium flex-shrink-0">
+                                  {statues.get(session.id)}
+                                </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-1 min-w-0">
-                              <IconUserCircle className="w-4 h-4 flex-shrink-0" />
-                              <span className="truncate">
-                                {primaryHostUser?.user?.username || primaryHostUser?.username || "Unclaimed"}
-                              </span>
+
+                            <div className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400 w-full">
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                <IconClock className="w-4 h-4" />
+                                {new Date(session.date).toLocaleTimeString(
+                                  undefined,
+                                  {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  }
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1 min-w-0">
+                                <IconUserCircle className="w-4 h-4 flex-shrink-0" />
+                                <span className="truncate">
+                                  {primaryHostUser?.user?.username || primaryHostUser?.username || "Unclaimed"}
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="relative w-0 h-0">
-                          <div className="absolute top-0 right-0 flex items-center gap-1 z-10">
-                            {primaryHostUser && (
-                              <div
-                                className={`w-8 h-8 min-w-[2rem] rounded-full flex items-center justify-center ring-2 ring-white dark:ring-zinc-800 ${getRandomBg(
-                                  primaryUserId!
-                                )}`}
-                              >
-                                <img
-                                  src={getSessionUserAvatar(
-                                    router.query.id as string,
-                                    primaryUserId,
-                                    primaryPicture
-                                  )}
-                                  className="w-7 h-7 rounded-full object-cover"
-                                  onError={(e) => {
-                                    e.currentTarget.src =
-                                      "/default-avatar.jpg";
-                                  }}
-                                />
-                              </div>
-                            )}
+                          <div className="relative w-0 h-0">
+                            <div className="absolute top-0 right-0 flex items-center gap-1 z-10">
+                              {primaryHostUser && (
+                                <div
+                                  className={`w-8 h-8 min-w-[2rem] rounded-full flex items-center justify-center ring-2 ring-white dark:ring-zinc-800 ${getRandomBg(
+                                    primaryUserId!
+                                  )}`}
+                                >
+                                  <img
+                                    src={getSessionUserAvatar(
+                                      router.query.id as string,
+                                      primaryUserId,
+                                      primaryPicture
+                                    )}
+                                    className="w-7 h-7 rounded-full object-cover"
+                                    onError={(e) => {
+                                      e.currentTarget.src =
+                                        "/default-avatar.jpg";
+                                    }}
+                                  />
+                                </div>
+                              )}
 
-                            {secondaryHostUser && (
-                              <div
-                                className={`w-8 h-8 min-w-[2rem] rounded-full flex items-center justify-center ring-2 ring-white dark:ring-zinc-800 ${getRandomBg(
-                                  secondaryUserId!
-                                )} ${primaryHostUser ? "-ml-2" : ""}`}
-                              >
-                                <img
-                                  src={getSessionUserAvatar(
-                                    router.query.id as string,
-                                    secondaryUserId,
-                                    secondaryPicture
-                                  )}
-                                  className="w-7 h-7 rounded-full object-cover"
-                                  onError={(e) => {
-                                    e.currentTarget.src =
-                                      "/default-avatar.jpg";
+                              {secondaryHostUser && (
+                                <div
+                                  className={`w-8 h-8 min-w-[2rem] rounded-full flex items-center justify-center ring-2 ring-white dark:ring-zinc-800 ${getRandomBg(
+                                    secondaryUserId!
+                                  )} ${primaryHostUser ? "-ml-2" : ""}`}
+                                >
+                                  <img
+                                    src={getSessionUserAvatar(
+                                      router.query.id as string,
+                                      secondaryUserId,
+                                      secondaryPicture
+                                    )}
+                                    className="w-7 h-7 rounded-full object-cover"
+                                    onError={(e) => {
+                                      e.currentTarget.src =
+                                        "/default-avatar.jpg";
+                                    }}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                            {workspace?.yourPermission &&
+                              canManageSession(workspace.yourPermission, session.type) && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEditSession(session.id);
                                   }}
-                                />
-                              </div>
-                            )}
+                                  className="absolute top-1 right-1 p-1.5 bg-white dark:bg-zinc-700 text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors opacity-0 group-hover:opacity-100 rounded-full shadow-sm border border-zinc-200 dark:border-zinc-600 z-20"
+                                  title="Edit session"
+                                >
+                                  <IconEdit className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                           </div>
-                          {workspace.yourPermission &&
-                            canManageSession(workspace.yourPermission, session.type) && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleEditSession(session.id);
-                                }}
-                                className="absolute top-1 right-1 p-1.5 bg-white dark:bg-zinc-700 text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors opacity-0 group-hover:opacity-100 rounded-full shadow-sm border border-zinc-200 dark:border-zinc-600 z-20"
-                                title="Edit session"
-                              >
-                                <IconEdit className="w-3.5 h-3.5" />
-                              </button>
-                            )}
                         </div>
                       </div>
                     </div>
+                  );
+                })
+              ) : (
+                <div className="w-full h-40 flex items-center justify-center">
+                  <div className="text-center">
+                    <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                      <IconCalendarEvent className="w-8 h-8 text-primary" />
+                    </div>
+                    <h3 className="text-lg font-medium text-zinc-900 dark:text-white mb-2">
+                      No Sessions Scheduled
+                    </h3>
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                      There are no sessions scheduled for this date.
+                    </p>
                   </div>
-                );
-              })
-            ) : (
-              <div className="w-full h-40 flex items-center justify-center">
-                <div className="text-center">
-                  <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-                    <IconCalendarEvent className="w-8 h-8 text-primary" />
-                  </div>
-                  <h3 className="text-lg font-medium text-zinc-900 dark:text-white mb-2">
-                    No Sessions Scheduled
-                  </h3>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    There are no sessions scheduled for this date.
-                  </p>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
 
-        {selectedSession && (
-          <SessionTemplate
-            session={selectedSession}
-            isOpen={isModalOpen}
-            onClose={() => {
-              setIsModalOpen(false);
-              setSelectedSession(null);
-            }}
-            onEdit={handleEditSession}
-            onDelete={handleDeleteSession}
-            onUpdate={async () => {
-              const freshSessions = await loadSessionsForDate(selectedDate);
-              if (freshSessions && selectedSession) {
-                const updatedSession = freshSessions.find(
-                  (s: any) => s.id === selectedSession.id
-                );
-                if (updatedSession) {
-                  setSelectedSession(updatedSession);
+          {selectedSession && (
+            <SessionTemplate
+              session={selectedSession}
+              isOpen={isModalOpen}
+              onClose={() => {
+                setIsModalOpen(false);
+                setSelectedSession(null);
+              }}
+              onEdit={handleEditSession}
+              onDelete={handleDeleteSession}
+              onUpdate={async () => {
+                const freshSessions = await loadSessionsForDate(selectedDate);
+                if (freshSessions && selectedSession) {
+                  const updatedSession = freshSessions.find(
+                    (s: any) => s.id === selectedSession.id
+                  );
+                  if (updatedSession) {
+                    setSelectedSession(updatedSession);
+                  }
                 }
-              }
-            }}
-            workspaceMembers={workspaceMembers}
-            canManage={canManageSession(workspace.yourPermission || [], selectedSession?.type)}
-            canAddNotes={canAddNotes(workspace.yourPermission || [], selectedSession?.type)}
-            canEditConcluded={canEditConcluded(workspace.yourPermission || [], selectedSession?.type)}
-            sessionColors={sessionColors}
-            colorsReady={!colorsLoading}
-            currentUserRankId={props.currentUserRankId}
-            currentUserRoleIds={props.currentUserRoleIds}
-          />
-        )}
+              }}
+              workspaceMembers={workspaceMembers}
+              canManage={canManageSession(workspace?.yourPermission || [], selectedSession?.type)}
+              canAddNotes={canAddNotes(workspace?.yourPermission || [], selectedSession?.type)}
+              canEditConcluded={canEditConcluded(workspace?.yourPermission || [], selectedSession?.type)}
+              sessionColors={sessionColors}
+              colorsReady={!colorsLoading}
+              currentUserRankId={props.currentUserRankId}
+              currentUserRoleIds={props.currentUserRoleIds}
+            />
+          )}
 
-
-
-        {sessionToEdit && (
-          <PatternEditDialog
-            isOpen={isPatternEditDialogOpen}
-            onClose={() => {
-              setIsPatternEditDialogOpen(false);
-              setSessionToEdit(null);
-            }}
-            onConfirm={handlePatternEditConfirm}
-            session={sessionToEdit}
-          />
-        )}
-      </div>
+          {sessionToEdit && (
+            <PatternEditDialog
+              isOpen={isPatternEditDialogOpen}
+              onClose={() => {
+                setIsPatternEditDialogOpen(false);
+                setSessionToEdit(null);
+              }}
+              onConfirm={handlePatternEditConfirm}
+              session={sessionToEdit}
+            />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1279,3 +951,4 @@ const Home: pageWithLayout<pageProps> = (props) => {
 Home.layout = Workspace;
 
 export default Home;
+```[cite: 6]
