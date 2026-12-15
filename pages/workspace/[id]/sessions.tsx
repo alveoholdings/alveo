@@ -951,4 +951,3 @@ const Home: pageWithLayout<pageProps> = (props) => {
 Home.layout = Workspace;
 
 export default Home;
-```[cite: 6]
