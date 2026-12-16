@@ -48,6 +48,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   if (req.method === "POST") {
     try {
+      const moderatorId = req.session?.userid;
+      if (!moderatorId) {
+        return res.status(401).json({
+          success: false,
+          error: "Unauthorized",
+        });
+      }
+
       const {
         userId,
         targetUserId,
@@ -82,6 +90,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         });
       }
 
+      const parsedBannedById = BigInt(moderatorId);
       const now = new Date();
       let finalExpiresAt: Date | null = null;
 
@@ -122,6 +131,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             data: {
               reason: finalReason,
               expiresAt: finalExpiresAt,
+              bannedById: parsedBannedById,
               active: true,
             },
           })
@@ -129,6 +139,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             data: {
               workspaceGroupId: groupId,
               userId: parsedUserId,
+              bannedById: parsedBannedById,
               reason: finalReason,
               expiresAt: finalExpiresAt,
               active: true,
@@ -144,30 +155,28 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           data: {
             status: "resolved",
             resolvedAt: now,
-            resolvedBy: req.session?.userid ?? null,
+            resolvedBy: parsedBannedById,
             expiresAt: finalExpiresAt,
             isPermanent: Boolean(isPermanent || !finalExpiresAt),
           },
         });
       }
 
-      if (req.session?.userid) {
-        await prisma.moderationLog.create({
-          data: {
-            workspaceGroupId: groupId,
-            actionBy: req.session.userid,
-            action: "ban_executed",
-            targetUser: parsedUserId,
-            targetUsername: finalUsername,
-            caseId: caseId ? String(caseId) : null,
-            details: {
-              reason: finalReason,
-              expiresAt: finalExpiresAt ? finalExpiresAt.toISOString() : null,
-              isPermanent: Boolean(isPermanent || !finalExpiresAt),
-            },
+      await prisma.moderationLog.create({
+        data: {
+          workspaceGroupId: groupId,
+          actionBy: parsedBannedById,
+          action: "ban_executed",
+          targetUser: parsedUserId,
+          targetUsername: finalUsername,
+          caseId: caseId ? String(caseId) : null,
+          details: {
+            reason: finalReason,
+            expiresAt: finalExpiresAt ? finalExpiresAt.toISOString() : null,
+            isPermanent: Boolean(isPermanent || !finalExpiresAt),
           },
-        });
-      }
+        },
+      });
 
       return res.status(200).json({
         success: true,
