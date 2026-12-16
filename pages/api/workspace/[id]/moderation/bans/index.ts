@@ -5,145 +5,229 @@ import prisma from "@/utils/database";
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id: workspaceId } = req.query;
   const groupId = BigInt(workspaceId as string);
+
   if (req.method === "GET") {
     try {
-      const { userId } = req.query;
+      const {
+        status,
+        action,
+        targetUserId,
+        createdBy,
+        page = "1",
+        limit = "50",
+        sortBy = "createdAt",
+        sortOrder = "desc",
+        search,
+      } = req.query;
 
-      if (!userId) {
-        return res.status(400).json({
-          success: false,
-          error: "userId is required",
-        });
+      const where: any = {
+        workspaceGroupId: groupId,
+      };
+
+      if (status === "revoked") {
+        where.revokedAt = { not: null };
+      } else if (status) {
+        where.status = status as string;
+        where.revokedAt = null;
+      }
+      if (action) where.action = action as string;
+      if (targetUserId) where.targetUserId = BigInt(targetUserId as string);
+      if (createdBy) where.createdBy = BigInt(createdBy as string);
+      if (search && typeof search === "string" && search.trim()) {
+        where.OR = [
+          { targetUsername: { contains: search.trim(), mode: "insensitive" } },
+          { reason: { contains: search.trim(), mode: "insensitive" } },
+        ];
       }
 
-      const targetUserId = BigInt(userId as string);
+      const pageNum = parseInt(page as string);
+      const limitNum = parseInt(limit as string);
+      const skip = (pageNum - 1) * limitNum;
+      const orderBy: any = {};
+      orderBy[sortBy as string] = sortOrder as string;
 
-      const activeBan = await prisma.playerBan.findFirst({
-        where: {
-          workspaceGroupId: groupId,
-          userId: targetUserId,
-          active: true,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-        },
-        include: {
-          workspace: {
-            select: {
-              groupName: true,
+      const [cases, total] = await Promise.all([
+        prisma.moderationCase.findMany({
+          where,
+          include: {
+            targetUser: {
+              select: {
+                userid: true,
+                username: true,
+                picture: true,
+              },
+            },
+            createdByUser: {
+              select: {
+                userid: true,
+                username: true,
+                picture: true,
+              },
+            },
+            resolvedByUser: {
+              select: {
+                userid: true,
+                username: true,
+                picture: true,
+              },
+            },
+            reportedByUser: {
+              select: {
+                userid: true,
+                username: true,
+                picture: true,
+              },
+            },
+            evidence: {
+              select: {
+                id: true,
+                fileName: true,
+                fileType: true,
+                fileSize: true,
+                createdAt: true,
+              },
             },
           },
-        },
-      });
-
-      const user = await prisma.user.findUnique({
-        where: { userid: targetUserId },
-        select: {
-          banned: true,
-          bannedAt: true,
-          banReason: true,
-        },
-      });
-
-      const isBanned = !!activeBan || (user?.banned ?? false);
-      const banInfo = activeBan
-        ? {
-            id: activeBan.id,
-            reason: activeBan.reason,
-            bannedAt: activeBan.createdAt,
-            expiresAt: activeBan.expiresAt,
-            isPermanent: !activeBan.expiresAt,
-            duration: activeBan.duration,
-          }
-        : user?.banned
-          ? {
-              reason: user.banReason,
-              bannedAt: user.bannedAt,
-              isPermanent: true,
-            }
-          : null;
+          orderBy,
+          skip,
+          take: limitNum,
+        }),
+        prisma.moderationCase.count({ where }),
+      ]);
 
       return res.status(200).json({
         success: true,
         data: {
-          isBanned,
-          userId: userId,
-          ban: banInfo,
+          cases,
+          pagination: {
+            total,
+            page: pageNum,
+            limit: limitNum,
+            pages: Math.ceil(total / limitNum),
+          },
         },
       });
     } catch (error) {
-      console.error("Error checking ban status:", error);
+      console.error("Error fetching moderation cases:", error);
       return res.status(500).json({
         success: false,
-        error: "Failed to check ban status",
+        error: "Failed to fetch moderation cases",
       });
     }
   }
 
   if (req.method === "POST") {
     try {
-const {
-  userId,
-  username,
-  reason,
-  duration,
-  expiresAt: providedExpiresAt,
-  isPermanent = false,
-  caseId,
-} = req.body;
+      const {
+        targetUserId,
+        targetUsername,
+        reason,
+        description,
+        action,
+        reportedBy,
+        internalNotes,
+        publicNote,
+        banDuration,
+        isPermanent = false,
+        expiresAt,
+        placeIds,
+      } = req.body;
 
-const finalExpiresAt = isPermanent
-  ? null
-  : providedExpiresAt
-    ? new Date(providedExpiresAt)
-    : duration
-      ? new Date(Date.now() + Number(duration) * 1000)
-      : null;
-
-const finalDuration =
-  !isPermanent && finalExpiresAt
-    ? Math.max(0, Math.floor((finalExpiresAt.getTime() - Date.now()) / 1000))
-    : null;
-
-      if (!userId || !reason) {
+      if (!targetUserId || !reason) {
         return res.status(400).json({
           success: false,
-          error: "userId and reason are required",
+          error: "targetUserId and reason are required",
         });
       }
 
-      const targetUserId = BigInt(userId);
-      const ban = await prisma.playerBan.create({
-        data: {
-          workspaceGroupId: groupId,
-          userId: targetUserId,
-          reason,
-          bannedById: req.session.userid!,
-          active: true,
-          duration: finalDuration,
-          expiresAt: finalExpiresAt,
+      const allowedActions = ["warning", "kick", "temp_ban", "perm_ban"];
+
+      if (!action || !allowedActions.includes(action)) {
+        return res.status(400).json({
+          success: false,
+          error: "Invalid action. Must be warning, kick, or ban.",
+        });
+      }
+
+      if (action === "temp_ban" && !expiresAt) {
+        return res.status(400).json({
+          success: false,
+          error: "expiresAt is required for temporary bans",
+        });
+      }
+
+      const finalIsPermanent = action === "perm_ban";
+      const finalExpiresAt =
+        action === "temp_ban" && expiresAt ? new Date(expiresAt) : null;
+      const now = new Date();
+      const parsedTargetUserId = BigInt(targetUserId);
+
+      const parsedPlaceIds: bigint[] = Array.isArray(placeIds)
+        ? placeIds
+            .map((id: any) => {
+              try {
+                return BigInt(id);
+              } catch {
+                return null;
+              }
+            })
+            .filter((id): id is bigint => id !== null)
+        : [];
+
+      await prisma.user.upsert({
+        where: { userid: parsedTargetUserId },
+        update: targetUsername ? { username: String(targetUsername) } : {},
+        create: {
+          userid: parsedTargetUserId,
+          username: targetUsername ? String(targetUsername) : null,
         },
       });
 
-      if (caseId) {
-        const existingCase = await prisma.moderationCase.findFirst({
-          where: {
-            id: caseId,
-            workspaceGroupId: groupId,
+      const moderationCase = await prisma.moderationCase.create({
+        data: {
+          workspaceGroupId: groupId,
+          targetUserId: parsedTargetUserId,
+          targetUsername,
+          createdBy: req.session.userid!,
+          reason,
+          description,
+          action,
+          status: "resolved",
+          resolvedAt: now,
+          reportedBy: reportedBy ? BigInt(reportedBy) : null,
+          internalNotes,
+          publicNote,
+          banDuration,
+          isPermanent: finalIsPermanent,
+          expiresAt: finalExpiresAt,
+          placeIds: parsedPlaceIds,
+        },
+        include: {
+          targetUser: {
+            select: {
+              userid: true,
+              username: true,
+              picture: true,
+            },
           },
-          select: {
-            action: true,
+          createdByUser: {
+            select: {
+              userid: true,
+              username: true,
+              picture: true,
+            },
           },
-        });
-        await prisma.moderationCase.update({
-          where: { id: caseId },
+        },
+      });
+
+      if (action === "temp_ban" || action === "perm_ban") {
+        await prisma.playerBan.create({
           data: {
-            status: "resolved",
-            action:
-              existingCase?.action || (isPermanent ? "perm_ban" : "temp_ban"),
-            resolvedAt: new Date(),
-            resolvedBy: req.session.userid!,
-            isPermanent,
+            workspaceGroupId: groupId,
+            userId: parsedTargetUserId,
+            reason,
             expiresAt: finalExpiresAt,
-            banDuration: finalDuration,
+            active: true,
           },
         });
       }
@@ -152,34 +236,27 @@ const finalDuration =
         data: {
           workspaceGroupId: groupId,
           actionBy: req.session.userid!,
-          action: "ban_executed",
-          targetUser: targetUserId,
-          targetUsername: username,
-          caseId,
+          action: "case_created",
+          targetUser: parsedTargetUserId,
+          targetUsername,
+          caseId: moderationCase.id,
           details: {
-            banId: ban.id,
             reason,
-            duration: finalDuration,
-            isPermanent,
-            expiresAt: finalExpiresAt,
+            action,
+            status: "resolved",
           },
         },
       });
 
       return res.status(201).json({
         success: true,
-        data: {
-          ban,
-          message: isPermanent
-            ? "User permanently banned"
-            : `User banned for ${finalDuration} seconds`,
-        },
+        data: moderationCase,
       });
     } catch (error) {
-      console.error("Error executing ban:", error);
+      console.error("Error creating moderation case:", error);
       return res.status(500).json({
         success: false,
-        error: "Failed to execute ban",
+        error: "Failed to create moderation case",
       });
     }
   }
@@ -192,8 +269,10 @@ const finalDuration =
 
 export default async function (req: NextApiRequest, res: NextApiResponse) {
   if (req.method === "GET") {
-    return handler(req, res);
+    return withPermissionCheck(handler, ["view_moderation"])(req, res);
   }
-
-  return withPermissionCheck(handler, ["execute_punishments"])(req, res);
+  if (req.method === "POST") {
+    return withPermissionCheck(handler, ["create_moderation_cases"])(req, res);
+  }
+  return handler(req, res);
 }
