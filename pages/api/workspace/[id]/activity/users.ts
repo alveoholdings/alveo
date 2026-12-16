@@ -22,7 +22,7 @@ import { getGroupRoles } from "@/utils/roblox";
 
 
 
-const activityUsersCache = new Map<string, { data: any; timestamp: number }>();
+export const activityUsersCache = new Map<string, { data: any; timestamp: number }>();
 
 const ACTIVITY_CACHE_DURATION = 60000; // Increase from 30s to 60s
 
@@ -248,7 +248,9 @@ workspaceGroupId: workspaceId,
 
 approved: true,
 
-reviewed: true
+reviewed: true,
+
+revoked: false
 
 },
 
@@ -688,7 +690,9 @@ workspaceGroupId: workspaceId,
 
 approved: true,
 
-reviewed: true
+reviewed: true,
+
+revoked: false
 
 },
 
