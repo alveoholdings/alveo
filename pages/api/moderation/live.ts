@@ -11,7 +11,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
       .json({ success: false, error: "Method not allowed" });
 
   const { authorization } = req.headers;
-  if (!authorization)
+  if (!authorization || typeof authorization !== "string")
     return res
       .status(400)
       .json({ success: false, error: "Authorization key missing" });
@@ -28,13 +28,15 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
       .status(400)
       .json({ success: false, error: "Invalid since date - must be an ISO 8601 timestamp" });
 
+  const safeSinceDate = new Date(sinceDate.getTime() - 60_000);
+
   try {
     const config = await prisma.config.findFirst({
       where: {
         key: "moderation",
         value: {
           path: ["key"],
-          equals: authorization,
+          equals: authorization.trim(),
         },
       },
     });
@@ -52,7 +54,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
         workspaceGroupId,
         status: "resolved",
         revokedAt: null,
-        resolvedAt: { gt: sinceDate },
+        resolvedAt: { gt: safeSinceDate },
         action: {
           in: ["kick", "temp_ban", "perm_ban"],
         },
@@ -106,23 +108,29 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
       return false;
     });
 
+    const finalData = (filteredCases as any[])
+      .filter((c) => {
+        if (!filterPlaceId) return true;
+        const ids: bigint[] = c.placeIds ?? [];
+        return ids.length === 0 || ids.some((pid) => pid === filterPlaceId);
+      })
+      .map((c) => ({
+        id: c.id,
+        userId: Number(c.targetUserId),
+        action: c.action,
+        reason: c.reason,
+        isPermanent: c.isPermanent,
+        expiresAt: c.expiresAt,
+        placeIds: (c.placeIds ?? []).map(String),
+      }));
+
+    console.log(
+      `[moderation/live] group=${workspaceGroupId.toString()} rawCases=${cases.length} activeBans=${activeBans.length} final=${finalData.length}`,
+    );
+
     return res.status(200).json({
       success: true,
-      data: (filteredCases as any[])
-        .filter((c) => {
-          if (!filterPlaceId) return true;
-          const ids: bigint[] = c.placeIds ?? [];
-          return ids.length === 0 || ids.some((pid) => pid === filterPlaceId);
-        })
-        .map((c) => ({
-          id: c.id,
-          userId: Number(c.targetUserId),
-          action: c.action,
-          reason: c.reason,
-          isPermanent: c.isPermanent,
-          expiresAt: c.expiresAt,
-          placeIds: (c.placeIds ?? []).map(String),
-        })),
+      data: finalData,
     });
   } catch (error) {
     console.error("Error fetching live moderation punishments:", error);
