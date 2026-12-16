@@ -45,6 +45,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const skip = (pageNum - 1) * limitNum;
       const orderBy: any = {};
       orderBy[sortBy as string] = sortOrder as string;
+
       const [cases, total] = await Promise.all([
         prisma.moderationCase.findMany({
           where,
@@ -117,6 +118,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   if (req.method === "POST") {
     try {
+      const moderatorId = req.session?.userid;
+      if (!moderatorId) {
+        return res.status(401).json({
+          success: false,
+          error: "Unauthorized",
+        });
+      }
+
       const {
         targetUserId,
         targetUsername,
@@ -158,19 +167,27 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const finalIsPermanent = action === "perm_ban";
       const finalExpiresAt =
         action === "temp_ban" && expiresAt ? new Date(expiresAt) : null;
+      const now = new Date();
+      const parsedTargetUserId = BigInt(targetUserId);
+      const parsedModeratorId = BigInt(moderatorId);
 
       const parsedPlaceIds: bigint[] = Array.isArray(placeIds)
         ? placeIds
             .map((id: any) => {
-              try { return BigInt(id); } catch { return null; }
+              try {
+                return BigInt(id);
+              } catch {
+                return null;
+              }
             })
             .filter((id): id is bigint => id !== null)
         : [];
+
       await prisma.user.upsert({
-        where: { userid: BigInt(targetUserId) },
+        where: { userid: parsedTargetUserId },
         update: targetUsername ? { username: String(targetUsername) } : {},
         create: {
-          userid: BigInt(targetUserId),
+          userid: parsedTargetUserId,
           username: targetUsername ? String(targetUsername) : null,
         },
       });
@@ -178,12 +195,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const moderationCase = await prisma.moderationCase.create({
         data: {
           workspaceGroupId: groupId,
-          targetUserId: BigInt(targetUserId),
+          targetUserId: parsedTargetUserId,
           targetUsername,
-          createdBy: req.session.userid!,
+          createdBy: parsedModeratorId,
+          resolvedBy: parsedModeratorId,
           reason,
           description,
           action,
+          status: "resolved",
+          resolvedAt: now,
           reportedBy: reportedBy ? BigInt(reportedBy) : null,
           internalNotes,
           publicNote,
@@ -210,17 +230,51 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         },
       });
 
+      if (action === "temp_ban" || action === "perm_ban") {
+        const existingActiveBan = await prisma.playerBan.findFirst({
+          where: {
+            workspaceGroupId: groupId,
+            userId: parsedTargetUserId,
+            active: true,
+          },
+        });
+
+        if (existingActiveBan) {
+          await prisma.playerBan.update({
+            where: { id: existingActiveBan.id },
+            data: {
+              reason,
+              expiresAt: finalExpiresAt,
+              bannedById: parsedModeratorId,
+              active: true,
+            },
+          });
+        } else {
+          await prisma.playerBan.create({
+            data: {
+              workspaceGroupId: groupId,
+              userId: parsedTargetUserId,
+              bannedById: parsedModeratorId,
+              reason,
+              expiresAt: finalExpiresAt,
+              active: true,
+            },
+          });
+        }
+      }
+
       await prisma.moderationLog.create({
         data: {
           workspaceGroupId: groupId,
-          actionBy: req.session.userid!,
+          actionBy: parsedModeratorId,
           action: "case_created",
-          targetUser: BigInt(targetUserId),
+          targetUser: parsedTargetUserId,
           targetUsername,
           caseId: moderationCase.id,
           details: {
             reason,
             action,
+            status: "resolved",
           },
         },
       });
