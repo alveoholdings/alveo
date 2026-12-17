@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/utils/database";
 import { withPermissionCheck } from "@/utils/permissionsManager";
 import { getThumbnail } from "@/utils/userinfoEngine";
+import { isProtectedUser } from "@/utils/protectedUsers";
 import moment from "moment";
 import axios from "axios";
 
@@ -23,7 +24,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
     return res.status(401).json({ success: false, error: "Not logged in" });
 
   try {
-    const searchQuery = String(req.query.username).trim();
+    const searchQuery = String(req.query.username ?? "").trim();
 
     if (searchQuery.length === 0) {
       return res.status(200).json({
@@ -47,10 +48,16 @@ export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
     });
 
     const infoUsers = users.map((user: any) => {
+      const protectedFlag = isProtectedUser(user.userid);
       return {
         userid: user.userid.toString(),
         username: user.username,
         thumbnail: getThumbnail(user.userid),
+        isProtected: protectedFlag,
+        moderationBlocked: protectedFlag,
+        moderationMessage: protectedFlag
+          ? "Nie można wykonać akcji moderacyjnej na tym użytkowniku."
+          : null,
       };
     });
 
