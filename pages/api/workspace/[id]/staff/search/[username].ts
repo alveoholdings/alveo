@@ -1,71 +1,127 @@
 // Next.js API route support: https://nextjs.org/docs/api-routes/introduction
+
 import type { NextApiRequest, NextApiResponse } from "next";
+
 import prisma from "@/utils/database";
+
 import { withPermissionCheck } from "@/utils/permissionsManager";
+
 import { getThumbnail } from "@/utils/userinfoEngine";
-import { isProtectedUser } from "@/utils/protectedUsers";
+
 import moment from "moment";
+
 import axios from "axios";
 
+
+
 type Data = {
-  success: boolean;
-  error?: string;
-  users?: any;
+
+success: boolean;
+
+error?: string;
+
+users?: any;
+
 };
+
+
 
 export default withPermissionCheck(handler, "view_members");
 
+
+
 export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
-  if (req.method !== "GET")
-    return res
-      .status(405)
-      .json({ success: false, error: "Method not allowed" });
-  if (!req.session.userid)
-    return res.status(401).json({ success: false, error: "Not logged in" });
 
-  try {
-    const searchQuery = String(req.query.username ?? "").trim();
+if (req.method !== "GET")
 
-    if (searchQuery.length === 0) {
-      return res.status(200).json({
-        success: true,
-        users: [],
-      });
-    }
+return res
 
-    const users = await prisma.user.findMany({
-      where: {
-        username: {
-          contains: searchQuery,
-          mode: "insensitive",
-        },
-      },
-      take: 10,
-      select: {
-        userid: true,
-        username: true,
-      },
-    });
+.status(405)
 
-    const infoUsers = users.map((user: any) => {
-      const protectedFlag = isProtectedUser(user.userid);
-      return {
-        userid: user.userid.toString(),
-        username: user.username,
-        thumbnail: getThumbnail(user.userid),
-        isProtected: protectedFlag,
-        moderationBlocked: protectedFlag,
-        moderationMessage: protectedFlag
-          ? "Nie można wykonać akcji moderacyjnej na tym użytkowniku."
-          : null,
-      };
-    });
+.json({ success: false, error: "Method not allowed" });
 
-    return res.status(200).json({ success: true, users: infoUsers });
-  } catch (error: any) {
-    console.error(error);
-    return res
-      .status(500)
-      .json({ success: false, error: "Something went wrong" });
-  }
+if (!req.session.userid)
+
+return res.status(401).json({ success: false, error: "Not logged in" });
+
+
+
+try {
+
+const searchQuery = String(req.query.username).trim();
+
+
+
+if (searchQuery.length === 0) {
+
+return res.status(200).json({
+
+success: true,
+
+users: [],
+
+});
+
+}
+
+
+
+const users = await prisma.user.findMany({
+
+where: {
+
+username: {
+
+contains: searchQuery,
+
+mode: "insensitive",
+
+},
+
+},
+
+take: 10,
+
+select: {
+
+userid: true,
+
+username: true,
+
+},
+
+});
+
+
+
+const infoUsers = users.map((user: any) => {
+
+return {
+
+userid: user.userid.toString(),
+
+username: user.username,
+
+thumbnail: getThumbnail(user.userid),
+
+};
+
+});
+
+
+
+return res.status(200).json({ success: true, users: infoUsers });
+
+} catch (error: any) {
+
+console.error(error);
+
+return res
+
+.status(500)
+
+.json({ success: false, error: "Something went wrong" });
+
+}
+
 }
