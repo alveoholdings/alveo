@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import { withPermissionCheck } from "@/utils/permissionsManager";
 import prisma from "@/utils/database";
+import { isProtectedUser } from "@/utils/protectedUsers";
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id: workspaceId } = req.query;
@@ -87,6 +88,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(400).json({
           success: false,
           error: "Invalid userId",
+        });
+      }
+
+      if (isProtectedUser(parsedUserId)) {
+        return res.status(403).json({
+          success: false,
+          error: "This user is protected and cannot be banned.",
         });
       }
 
