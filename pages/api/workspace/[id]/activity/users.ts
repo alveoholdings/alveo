@@ -8,11 +8,11 @@ import { withSessionRoute } from "@/lib/withSession";
 
 import {
 
-getUsername,
+  getUsername,
 
-getThumbnail,
+  getThumbnail,
 
-getDisplayName,
+  getDisplayName,
 
 } from "@/utils/userinfoEngine";
 
@@ -34,17 +34,17 @@ const ACTIVITY_STALE_DURATION = 300000; // 5 min stale-while-revalidate
 
 setInterval(() => {
 
-const now = Date.now();
+  const now = Date.now();
 
-for (const [key, value] of activityUsersCache.entries()) {
+  for (const [key, value] of activityUsersCache.entries()) {
 
-if (now - value.timestamp > ACTIVITY_STALE_DURATION) {
+    if (now - value.timestamp > ACTIVITY_STALE_DURATION) {
 
-activityUsersCache.delete(key);
+      activityUsersCache.delete(key);
 
-}
+    }
 
-}
+  }
 
 }, 600000);
 
@@ -52,33 +52,95 @@ activityUsersCache.delete(key);
 
 type Data = {
 
-success: boolean;
+  success: boolean;
 
-message?: object;
+  message?: object;
 
-error?: string;
+  error?: string;
 
 };
 
 type CombinedObj = {
 
-userId: number;
+  userId: number;
 
-ms: number[];
+  ms: number[];
 
 };
 
 type TopStaff = {
 
-userId: number;
+  userId: number;
 
-username: string;
+  username: string;
 
-ms: number;
+  ms: number;
 
-picture: string;
+  picture: string;
 
 };
+
+
+
+function matchesUserId(
+
+  dbUserId: bigint | number | string | null | undefined,
+
+  targetId: bigint | number | string
+
+): boolean {
+
+  if (dbUserId === null || dbUserId === undefined) return false;
+
+  try {
+
+    return BigInt(dbUserId) === BigInt(targetId);
+
+  } catch {
+
+    return Number(dbUserId) === Number(targetId);
+
+  }
+
+}
+
+
+
+function isUserEligibleForLeaderboard(
+
+  u: any,
+
+  leaderboardRankNum: number | undefined,
+
+  roleIdToRankNum: Map<number, number>
+
+): boolean {
+
+  if (leaderboardRankNum === undefined || leaderboardRankNum === null) return true;
+
+  const ranks = Array.isArray(u?.ranks) ? u.ranks : [];
+
+  if (ranks.length === 0) return true;
+
+
+
+  for (const r of ranks) {
+
+    const rankNum = roleIdToRankNum.get(Number(r?.rankId));
+
+    if (rankNum !== undefined && rankNum >= Number(leaderboardRankNum)) {
+
+      return true;
+
+    }
+
+  }
+
+
+
+  return false;
+
+}
 
 
 
@@ -88,519 +150,521 @@ export default withPermissionCheck(handler);
 
 export async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
 
-if (req.method !== "GET")
+  if (req.method !== "GET")
 
-return res
+    return res
 
-.status(405)
+      .status(405)
 
-.json({ success: false, error: "Method not allowed" });
+      .json({ success: false, error: "Method not allowed" });
 
-if (!req.session.userid)
+  if (!req.session.userid)
 
-return res.status(401).json({ success: false, error: "Not logged in" });
+    return res.status(401).json({ success: false, error: "Not logged in" });
 
 
 
-const workspaceId = parseInt(req.query.id as string);
+  const workspaceId = parseInt(req.query.id as string);
 
-const cacheKey = `activity_users_${workspaceId}`;
+  if (!Number.isFinite(workspaceId)) {
 
-const now = Date.now();
+    return res.status(400).json({ success: false, error: "Invalid workspace ID" });
 
-const cached = activityUsersCache.get(cacheKey);
+  }
 
-if (cached) {
 
-const age = now - cached.timestamp;
 
+  const cacheKey = `activity_users_${workspaceId}`;
 
+  const now = Date.now();
 
-// Return fresh cache immediately
+  const cached = activityUsersCache.get(cacheKey);
 
-if (age < ACTIVITY_CACHE_DURATION) {
+  if (cached) {
 
-return res.status(200).json({ success: true, message: cached.data });
+    const age = now - cached.timestamp;
 
-}
 
 
+    // Return fresh cache immediately
 
-// Return stale data, refresh in background (stale-while-revalidate)
+    if (age < ACTIVITY_CACHE_DURATION) {
 
-if (age < ACTIVITY_STALE_DURATION) {
+      return res.status(200).json({ success: true, message: cached.data });
 
-res.status(200).json({ success: true, message: cached.data });
+    }
 
 
 
-// Refresh in background (non-blocking)
+    // Return stale data, refresh in background (stale-while-revalidate)
 
-setImmediate(async () => {
+    if (age < ACTIVITY_STALE_DURATION) {
 
-try {
+      res.status(200).json({ success: true, message: cached.data });
 
-const freshData = await fetchActivityData(workspaceId);
 
-activityUsersCache.set(cacheKey, {
 
-data: freshData,
+      // Refresh in background (non-blocking)
 
-timestamp: Date.now()
+      setImmediate(async () => {
 
-});
+        try {
 
-} catch (error) {
+          const freshData = await fetchActivityData(workspaceId);
 
-console.error('[activity/users] Background refresh failed:', error);
+          activityUsersCache.set(cacheKey, {
 
-}
+            data: freshData,
 
-});
+            timestamp: Date.now(),
 
-return;
+          });
 
-}
+        } catch (error) {
 
-}
+          console.error("[activity/users] Background refresh failed:", error);
 
+        }
 
+      });
 
-const [lastReset, activityConfig, robloxRoles] = await Promise.all([
+      return;
 
-prisma.activityReset.findFirst({
+    }
 
-where: { workspaceGroupId: workspaceId },
+  }
 
-orderBy: { resetAt: "desc" },
 
-}),
 
-getConfig("activity", workspaceId),
+  const [lastReset, activityConfig, robloxRoles] = await Promise.all([
 
-getGroupRoles(workspaceId)
+    prisma.activityReset.findFirst({
 
-]);
+      where: { workspaceGroupId: workspaceId },
 
+      orderBy: { resetAt: "desc" },
 
+    }),
 
-const startDate = lastReset?.resetAt || new Date("2025-01-01");
+    getConfig("activity", workspaceId),
 
-const currentDate = new Date();
+    getGroupRoles(workspaceId),
 
-const leaderboardRankNum = activityConfig?.leaderboardRole ?? (activityConfig as any)?.lRole;
+  ]);
 
-const idleTimeEnabled = activityConfig?.idleTimeEnabled ?? true;
 
-const roleIdToRankNum = new Map<number, number>();
 
-for (const role of robloxRoles) {
+  const startDate = lastReset?.resetAt || new Date("2025-01-01");
 
-roleIdToRankNum.set(role.id, role.rank);
+  const currentDate = new Date();
 
-}
+  const leaderboardRankNum =
 
+    activityConfig?.leaderboardRole ?? (activityConfig as any)?.lRole;
 
+  const idleTimeEnabled = activityConfig?.idleTimeEnabled ?? true;
 
-// Parallel queries for all session and user data
+  const roleIdToRankNum = new Map<number, number>();
 
-const [sessions, activeSession, inactiveSession, users] = await Promise.all([
+  for (const role of robloxRoles) {
 
-prisma.activitySession.findMany({
+    roleIdToRankNum.set(role.id, role.rank);
 
-where: {
+  }
 
-workspaceGroupId: workspaceId,
 
-startTime: { gte: startDate, lte: currentDate },
 
-archived: { not: true }
+  // Parallel queries for all session and user data
 
-}
+  const [sessions, activeSession, inactiveSession, users] = await Promise.all([
 
-}),
+    prisma.activitySession.findMany({
 
-prisma.activitySession.findMany({
+      where: {
 
-where: {
+        workspaceGroupId: workspaceId,
 
-active: true,
+        startTime: { gte: startDate, lte: currentDate },
 
-workspaceGroupId: workspaceId,
+        archived: { not: true },
 
-archived: { not: true }
+      },
 
-},
+    }),
 
-select: { userId: true }
+    prisma.activitySession.findMany({
 
-}),
+      where: {
 
-prisma.inactivityNotice.findMany({
+        active: true,
 
-where: {
+        workspaceGroupId: workspaceId,
 
-endTime: { gt: currentDate },
+        archived: { not: true },
 
-startTime: { lt: currentDate },
+      },
 
-workspaceGroupId: workspaceId,
+      select: { userId: true },
 
-approved: true,
+    }),
 
-reviewed: true,
+    prisma.inactivityNotice.findMany({
 
-revoked: false
+      where: {
 
-},
+        endTime: { gt: currentDate },
 
-select: { userId: true, reason: true, startTime: true, endTime: true }
+        startTime: { lt: currentDate },
 
-}),
+        workspaceGroupId: workspaceId,
 
-prisma.user.findMany({
+        approved: true,
 
-where: {
+        reviewed: true,
 
-roles: {
+        revoked: false,
 
-some: {
+      },
 
-workspaceGroupId: workspaceId
+      select: { userId: true, reason: true, startTime: true, endTime: true },
 
-}
+    }),
 
-}
+    prisma.user.findMany({
 
-},
+      where: {
 
-select: {
+        roles: {
 
-userid: true,
+          some: {
 
-username: true,
+            workspaceGroupId: workspaceId,
 
-picture: true,
+          },
 
-ranks: {
+        },
 
-where: { workspaceGroupId: workspaceId },
+      },
 
-select: { rankId: true }
+      select: {
 
-}
+        userid: true,
 
-}
+        username: true,
 
-})
+        picture: true,
 
-]);
+        ranks: {
 
+          where: { workspaceGroupId: workspaceId },
 
+          select: { rankId: true },
 
-// Users already fetched in parallel above
+        },
 
+      },
 
+    }),
 
-var activeUsers: {
+  ]);
 
-userId: number;
 
-username: string;
 
-picture: string;
+  var activeUsers: {
 
-}[] = [];
+    userId: number;
 
-var inactiveUsers: {
+    username: string;
 
-userId: number;
+    picture: string;
 
-username: string;
+  }[] = [];
 
-reason: string;
+  var inactiveUsers: {
 
-from: Date;
+    userId: number;
 
-to: Date;
+    username: string;
 
-picture: string;
+    reason: string;
 
-}[] = [];
+    from: Date;
 
+    to: Date;
 
+    picture: string;
 
-for (const user of activeSession) {
+  }[] = [];
 
-const u = users.find((u) => u.userid === user.userId);
 
-if (!u) continue; // Skip users not in workspace (guests/non-staff)
 
-if (leaderboardRankNum !== undefined) {
+  for (const user of activeSession) {
 
-const userRoleId = (u as any).ranks?.[0]?.rankId;
+    const u = users.find((u) => matchesUserId(u.userid, user.userId));
 
-const userRankNum = userRoleId ? roleIdToRankNum.get(Number(userRoleId)) : undefined;
+    if (!u) continue;
 
-if (userRankNum === undefined || userRankNum < leaderboardRankNum) continue;
+    if (!isUserEligibleForLeaderboard(u, leaderboardRankNum, roleIdToRankNum))
 
-}
+      continue;
 
-activeUsers.push({
+    activeUsers.push({
 
-userId: Number(user.userId),
+      userId: Number(user.userId),
 
-username: u.username || "Unknown",
+      username: u.username || "Unknown",
 
-picture: getThumbnail(user.userId),
+      picture: getThumbnail(user.userId),
 
-});
+    });
 
-}
+  }
 
-for (const session of inactiveSession) {
+  for (const session of inactiveSession) {
 
-const u = users.find((u) => u.userid === session.userId);
+    const u = users.find((u) => matchesUserId(u.userid, session.userId));
 
-inactiveUsers.push({
+    inactiveUsers.push({
 
-userId: Number(session.userId),
+      userId: Number(session.userId),
 
-reason: session.reason,
+      reason: session.reason,
 
-from: session.startTime,
+      from: session.startTime,
 
-to: session.endTime!,
+      to: session.endTime!,
 
-username: u?.username || "Unknown",
+      username: u?.username || "Unknown",
 
-picture: getThumbnail(session.userId),
+      picture: getThumbnail(session.userId),
 
-});
+    });
 
-}
+  }
 
 
 
-activeUsers = activeUsers.filter((v, i, a) => a.findIndex(t => t.userId === v.userId) === i);
+  activeUsers = activeUsers.filter(
 
-inactiveUsers = inactiveUsers.filter((v, i, a) => a.findIndex(t => t.userId === v.userId) === i);
+    (v, i, a) => a.findIndex((t) => t.userId === v.userId) === i
 
+  );
 
+  inactiveUsers = inactiveUsers.filter(
 
-inactiveUsers = inactiveUsers.filter(
+    (v, i, a) => a.findIndex((t) => t.userId === v.userId) === i
 
-(x) => !activeUsers.find((y) => x.userId === y.userId)
+  );
 
-);
 
 
+  inactiveUsers = inactiveUsers.filter(
 
-const combinedMinutes: CombinedObj[] = [];
+    (x) => !activeUsers.find((y) => x.userId === y.userId)
 
-sessions.forEach((session) => {
+  );
 
-if (!session.endTime) return;
 
-const found = combinedMinutes.find(
 
-(x) => x.userId == Number(session.userId)
+  const combinedMinutes: CombinedObj[] = [];
 
-);
+  sessions.forEach((session) => {
 
-const sessionDuration =
+    if (!session.endTime) return;
 
-session.endTime.getTime() - session.startTime.getTime();
+    const found = combinedMinutes.find(
 
-const idleTimeMs =
+      (x) => x.userId == Number(session.userId)
 
-idleTimeEnabled && session.idleTime
+    );
 
-? Number(session.idleTime) * 60000
+    const sessionDuration = Math.max(
 
-: 0;
+      0,
 
-const effectiveTime = sessionDuration - idleTimeMs;
+      session.endTime.getTime() - session.startTime.getTime()
 
+    );
 
+    const idleTimeMs =
 
-if (found) {
+      idleTimeEnabled && session.idleTime
 
-found.ms.push(effectiveTime);
+        ? Number(session.idleTime) * 60000
 
-} else {
+        : 0;
 
-combinedMinutes.push({
+    const effectiveTime = Math.max(0, sessionDuration - idleTimeMs);
 
-userId: Number(session.userId),
 
-ms: [effectiveTime],
 
-});
+    if (found) {
 
-}
+      found.ms.push(effectiveTime);
 
-});
+    } else {
 
+      combinedMinutes.push({
 
+        userId: Number(session.userId),
 
-const adjustments = await prisma.activityAdjustment.findMany({
+        ms: [effectiveTime],
 
-where: {
+      });
 
-workspaceGroupId: workspaceId,
+    }
 
-createdAt: {
+  });
 
-gte: startDate,
 
-lte: currentDate,
 
-},
+  const adjustments = await prisma.activityAdjustment.findMany({
 
-archived: { not: true },
+    where: {
 
-},
+      workspaceGroupId: workspaceId,
 
-});
+      createdAt: {
 
-adjustments.forEach((adjustment: any) => {
+        gte: startDate,
 
-const found = combinedMinutes.find(
+        lte: currentDate,
 
-(x) => x.userId == Number(adjustment.userId)
+      },
 
-);
+      archived: { not: true },
 
-const adjustmentMs = adjustment.minutes * 60000;
+    },
 
-if (found) {
+  });
 
-found.ms.push(adjustmentMs);
+  adjustments.forEach((adjustment: any) => {
 
-} else {
+    const found = combinedMinutes.find(
 
-combinedMinutes.push({
+      (x) => x.userId == Number(adjustment.userId)
 
-userId: Number(adjustment.userId),
+    );
 
-ms: [adjustmentMs],
+    const adjustmentMs = Number(adjustment.minutes || 0) * 60000;
 
-});
+    if (found) {
 
-}
+      found.ms.push(adjustmentMs);
 
-});
+    } else {
 
+      combinedMinutes.push({
 
+        userId: Number(adjustment.userId),
 
-const topStaff: TopStaff[] = [];
+        ms: [adjustmentMs],
 
-const processedUserIds = new Set<number>();
+      });
 
-for (const min of combinedMinutes) {
+    }
 
-const minSum = min.ms.reduce((partial, a) => partial + a, 0);
+  });
 
-const found = users.find((x) => x.userid === BigInt(min.userId));
 
-if (leaderboardRankNum !== undefined && found) {
 
-const userRoleId = (found as any).ranks?.[0]?.rankId;
+  const topStaff: TopStaff[] = [];
 
-const userRankNum = userRoleId ? roleIdToRankNum.get(Number(userRoleId)) : undefined;
+  const processedUserIds = new Set<number>();
 
-if (userRankNum === undefined || userRankNum < leaderboardRankNum) {
+  for (const min of combinedMinutes) {
 
-continue;
+    const minSum = min.ms.reduce((partial, a) => partial + a, 0);
 
-}
+    const found = users.find((x) => matchesUserId(x.userid, min.userId));
 
-}
+    if (
 
+      found &&
 
+      !isUserEligibleForLeaderboard(found, leaderboardRankNum, roleIdToRankNum)
 
-if (found) {
+    ) {
 
-topStaff.push({
+      continue;
 
-userId: min.userId,
+    }
 
-username: found?.username || "Unknown",
 
-ms: minSum,
 
-picture: getThumbnail(found.userid),
+    if (found) {
 
-});
+      topStaff.push({
 
-processedUserIds.add(min.userId);
+        userId: min.userId,
 
-}
+        username: found?.username || "Unknown",
 
-}
+        ms: minSum,
 
-for (const user of users) {
+        picture: getThumbnail(found.userid),
 
-const userId = Number(user.userid);
+      });
 
-if (processedUserIds.has(userId)) continue;
+      processedUserIds.add(min.userId);
 
+    }
 
+  }
 
-if (leaderboardRankNum !== undefined) {
+  for (const user of users) {
 
-const userRoleId = (user as any).ranks?.[0]?.rankId;
+    const userId = Number(user.userid);
 
-const userRankNum = userRoleId ? roleIdToRankNum.get(Number(userRoleId)) : undefined;
+    if (processedUserIds.has(userId)) continue;
 
-if (userRankNum === undefined || userRankNum < leaderboardRankNum) {
 
-continue;
 
-}
+    if (!isUserEligibleForLeaderboard(user, leaderboardRankNum, roleIdToRankNum)) {
 
-}
+      continue;
 
+    }
 
 
-topStaff.push({
 
-userId: userId,
+    topStaff.push({
 
-username: user.username || "Unknown",
+      userId: userId,
 
-ms: 0,
+      username: user.username || "Unknown",
 
-picture: getThumbnail(user.userid),
+      ms: 0,
 
-});
+      picture: getThumbnail(user.userid),
 
-}
+    });
 
+  }
 
 
-const bestStaff = topStaff.sort((a, b) => {
 
-if (b.ms !== a.ms) {
+  const bestStaff = topStaff.sort((a, b) => {
 
-return b.ms - a.ms;
+    if (b.ms !== a.ms) {
 
-}
+      return b.ms - a.ms;
 
-return a.username.localeCompare(b.username);
+    }
 
-});
+    return a.username.localeCompare(b.username);
 
+  });
 
 
-const responseData = { activeUsers, inactiveUsers, topStaff: bestStaff };
 
-activityUsersCache.set(cacheKey, { data: responseData, timestamp: now });
+  const responseData = { activeUsers, inactiveUsers, topStaff: bestStaff };
 
+  activityUsersCache.set(cacheKey, { data: responseData, timestamp: now });
 
 
-return res.status(200).json({ success: true, message: responseData });
+
+  return res.status(200).json({ success: true, message: responseData });
 
 }
 
@@ -610,416 +674,420 @@ return res.status(200).json({ success: true, message: responseData });
 
 async function fetchActivityData(workspaceId: number) {
 
-const [lastReset, activityConfig, robloxRoles] = await Promise.all([
+  const [lastReset, activityConfig, robloxRoles] = await Promise.all([
 
-prisma.activityReset.findFirst({
+    prisma.activityReset.findFirst({
 
-where: { workspaceGroupId: workspaceId },
+      where: { workspaceGroupId: workspaceId },
 
-orderBy: { resetAt: "desc" },
+      orderBy: { resetAt: "desc" },
 
-}),
+    }),
 
-getConfig("activity", workspaceId),
+    getConfig("activity", workspaceId),
 
-getGroupRoles(workspaceId)
+    getGroupRoles(workspaceId),
 
-]);
+  ]);
 
 
 
-const startDate = lastReset?.resetAt || new Date("2025-01-01");
+  const startDate = lastReset?.resetAt || new Date("2025-01-01");
 
-const currentDate = new Date();
+  const currentDate = new Date();
 
-const leaderboardRankNum = activityConfig?.leaderboardRole ?? (activityConfig as any)?.lRole;
+  const leaderboardRankNum =
 
-const idleTimeEnabled = activityConfig?.idleTimeEnabled ?? true;
+    activityConfig?.leaderboardRole ?? (activityConfig as any)?.lRole;
 
-const roleIdToRankNum = new Map<number, number>();
+  const idleTimeEnabled = activityConfig?.idleTimeEnabled ?? true;
 
-for (const role of robloxRoles) {
+  const roleIdToRankNum = new Map<number, number>();
 
-roleIdToRankNum.set(role.id, role.rank);
+  for (const role of robloxRoles) {
 
-}
+    roleIdToRankNum.set(role.id, role.rank);
 
+  }
 
 
-const [sessions, activeSession, inactiveSession, users] = await Promise.all([
 
-prisma.activitySession.findMany({
+  const [sessions, activeSession, inactiveSession, users] = await Promise.all([
 
-where: {
+    prisma.activitySession.findMany({
 
-workspaceGroupId: workspaceId,
+      where: {
 
-startTime: { gte: startDate, lte: currentDate },
+        workspaceGroupId: workspaceId,
 
-archived: { not: true }
+        startTime: { gte: startDate, lte: currentDate },
 
-}
+        archived: { not: true },
 
-}),
+      },
 
-prisma.activitySession.findMany({
+    }),
 
-where: {
+    prisma.activitySession.findMany({
 
-active: true,
+      where: {
 
-workspaceGroupId: workspaceId,
+        active: true,
 
-archived: { not: true }
+        workspaceGroupId: workspaceId,
 
-},
+        archived: { not: true },
 
-select: { userId: true }
+      },
 
-}),
+      select: { userId: true },
 
-prisma.inactivityNotice.findMany({
+    }),
 
-where: {
+    prisma.inactivityNotice.findMany({
 
-endTime: { gt: currentDate },
+      where: {
 
-startTime: { lt: currentDate },
+        endTime: { gt: currentDate },
 
-workspaceGroupId: workspaceId,
+        startTime: { lt: currentDate },
 
-approved: true,
+        workspaceGroupId: workspaceId,
 
-reviewed: true,
+        approved: true,
 
-revoked: false
+        reviewed: true,
 
-},
+        revoked: false,
 
-select: { userId: true, reason: true, startTime: true, endTime: true }
+      },
 
-}),
+      select: { userId: true, reason: true, startTime: true, endTime: true },
 
-prisma.user.findMany({
+    }),
 
-where: {
+    prisma.user.findMany({
 
-roles: {
+      where: {
 
-some: {
+        roles: {
 
-workspaceGroupId: workspaceId
+          some: {
 
-}
+            workspaceGroupId: workspaceId,
 
-}
+          },
 
-},
+        },
 
-select: {
+      },
 
-userid: true,
+      select: {
 
-username: true,
+        userid: true,
 
-picture: true,
+        username: true,
 
-ranks: {
+        picture: true,
 
-where: { workspaceGroupId: workspaceId },
+        ranks: {
 
-select: { rankId: true }
+          where: { workspaceGroupId: workspaceId },
 
-}
+          select: { rankId: true },
 
-}
+        },
 
-})
+      },
 
-]);
+    }),
 
+  ]);
 
 
-const adjustments = await prisma.activityAdjustment.findMany({
 
-where: {
+  const adjustments = await prisma.activityAdjustment.findMany({
 
-workspaceGroupId: workspaceId,
+    where: {
 
-createdAt: { gte: startDate, lte: currentDate },
+      workspaceGroupId: workspaceId,
 
-archived: { not: true }
+      createdAt: {
 
-}
+        gte: startDate,
 
-});
+        lte: currentDate,
 
+      },
 
+      archived: { not: true },
 
-// Process active users (filter by rank to exclude guests/non-staff)
+    },
 
-const activeUsers = activeSession
+  });
 
-.filter((session) => {
 
-const u = users.find((u) => u.userid === session.userId);
 
-if (!u) return false;
+  // Process active users (filter by rank to exclude guests/non-staff)
 
-if (leaderboardRankNum !== undefined) {
+  const activeUsers = activeSession
 
-const userRoleId = (u as any).ranks?.[0]?.rankId;
+    .filter((session) => {
 
-const userRankNum = userRoleId ? roleIdToRankNum.get(Number(userRoleId)) : undefined;
+      const u = users.find((u) => matchesUserId(u.userid, session.userId));
 
-if (userRankNum === undefined || userRankNum < leaderboardRankNum) return false;
+      if (!u) return false;
 
-}
+      return isUserEligibleForLeaderboard(
 
-return true;
+        u,
 
-})
+        leaderboardRankNum,
 
-.map((session) => {
+        roleIdToRankNum
 
-const u = users.find((u) => u.userid === session.userId);
+      );
 
-return {
+    })
 
-userId: Number(session.userId),
+    .map((session) => {
 
-username: u?.username || "Unknown",
+      const u = users.find((u) => matchesUserId(u.userid, session.userId));
 
-picture: getThumbnail(session.userId),
+      return {
 
-};
+        userId: Number(session.userId),
 
-})
+        username: u?.username || "Unknown",
 
-.filter((v, i, a) => a.findIndex(t => t.userId === v.userId) === i);
+        picture: getThumbnail(session.userId),
 
+      };
 
+    })
 
-// Process inactive users
+    .filter((v, i, a) => a.findIndex((t) => t.userId === v.userId) === i);
 
-let inactiveUsers = inactiveSession.map((session) => {
 
-const u = users.find((u) => u.userid === session.userId);
 
-return {
+  // Process inactive users
 
-userId: Number(session.userId),
+  let inactiveUsers = inactiveSession
 
-reason: session.reason,
+    .map((session) => {
 
-from: session.startTime,
+      const u = users.find((u) => matchesUserId(u.userid, session.userId));
 
-to: session.endTime!,
+      return {
 
-username: u?.username || "Unknown",
+        userId: Number(session.userId),
 
-picture: getThumbnail(session.userId),
+        reason: session.reason,
 
-};
+        from: session.startTime,
 
-}).filter((v, i, a) => a.findIndex(t => t.userId === v.userId) === i);
+        to: session.endTime!,
 
+        username: u?.username || "Unknown",
 
+        picture: getThumbnail(session.userId),
 
-inactiveUsers = inactiveUsers.filter(
+      };
 
-(x) => !activeUsers.find((y) => x.userId === y.userId)
+    })
 
-);
+    .filter((v, i, a) => a.findIndex((t) => t.userId === v.userId) === i);
 
 
 
-// Calculate combined minutes
+  inactiveUsers = inactiveUsers.filter(
 
-const combinedMinutes: CombinedObj[] = [];
+    (x) => !activeUsers.find((y) => x.userId === y.userId)
 
-sessions.forEach((session) => {
+  );
 
-if (!session.endTime) return;
 
-const found = combinedMinutes.find(
 
-(x) => x.userId == Number(session.userId)
+  // Calculate combined minutes
 
-);
+  const combinedMinutes: CombinedObj[] = [];
 
-const sessionDuration =
+  sessions.forEach((session) => {
 
-session.endTime.getTime() - session.startTime.getTime();
+    if (!session.endTime) return;
 
-const idleTimeMs =
+    const found = combinedMinutes.find(
 
-idleTimeEnabled && session.idleTime
+      (x) => x.userId == Number(session.userId)
 
-? Number(session.idleTime) * 60000
+    );
 
-: 0;
+    const sessionDuration = Math.max(
 
-const effectiveTime = sessionDuration - idleTimeMs;
+      0,
 
+      session.endTime.getTime() - session.startTime.getTime()
 
+    );
 
-if (found) {
+    const idleTimeMs =
 
-found.ms.push(effectiveTime);
+      idleTimeEnabled && session.idleTime
 
-} else {
+        ? Number(session.idleTime) * 60000
 
-combinedMinutes.push({
+        : 0;
 
-userId: Number(session.userId),
+    const effectiveTime = Math.max(0, sessionDuration - idleTimeMs);
 
-ms: [effectiveTime],
 
-});
 
-}
+    if (found) {
 
-});
+      found.ms.push(effectiveTime);
 
+    } else {
 
+      combinedMinutes.push({
 
-// Add adjustments
+        userId: Number(session.userId),
 
-adjustments.forEach((adjustment: any) => {
+        ms: [effectiveTime],
 
-const found = combinedMinutes.find(
+      });
 
-(x) => x.userId == Number(adjustment.userId)
+    }
 
-);
+  });
 
-const adjustmentMs = adjustment.minutes * 60000;
 
-if (found) {
 
-found.ms.push(adjustmentMs);
+  // Add adjustments
 
-} else {
+  adjustments.forEach((adjustment: any) => {
 
-combinedMinutes.push({
+    const found = combinedMinutes.find(
 
-userId: Number(adjustment.userId),
+      (x) => x.userId == Number(adjustment.userId)
 
-ms: [adjustmentMs],
+    );
 
-});
+    const adjustmentMs = Number(adjustment.minutes || 0) * 60000;
 
-}
+    if (found) {
 
-});
+      found.ms.push(adjustmentMs);
 
+    } else {
 
+      combinedMinutes.push({
 
-// Build top staff
+        userId: Number(adjustment.userId),
 
-const topStaff: TopStaff[] = [];
+        ms: [adjustmentMs],
 
-const processedUserIds = new Set<number>();
+      });
 
-for (const min of combinedMinutes) {
+    }
 
-const minSum = min.ms.reduce((partial, a) => partial + a, 0);
+  });
 
-const found = users.find((x) => x.userid === BigInt(min.userId));
 
-if (leaderboardRankNum !== undefined && found) {
 
-const userRoleId = (found as any).ranks?.[0]?.rankId;
+  // Build top staff
 
-const userRankNum = userRoleId ? roleIdToRankNum.get(Number(userRoleId)) : undefined;
+  const topStaff: TopStaff[] = [];
 
-if (userRankNum === undefined || userRankNum < leaderboardRankNum) {
+  const processedUserIds = new Set<number>();
 
-continue;
+  for (const min of combinedMinutes) {
 
-}
+    const minSum = min.ms.reduce((partial, a) => partial + a, 0);
 
-}
+    const found = users.find((x) => matchesUserId(x.userid, min.userId));
 
+    if (
 
+      found &&
 
-if (found) {
+      !isUserEligibleForLeaderboard(found, leaderboardRankNum, roleIdToRankNum)
 
-topStaff.push({
+    ) {
 
-userId: min.userId,
+      continue;
 
-username: found?.username || "Unknown",
+    }
 
-ms: minSum,
 
-picture: getThumbnail(found.userid),
 
-});
+    if (found) {
 
-processedUserIds.add(min.userId);
+      topStaff.push({
 
-}
+        userId: min.userId,
 
-}
+        username: found?.username || "Unknown",
 
+        ms: minSum,
 
+        picture: getThumbnail(found.userid),
 
-for (const user of users) {
+      });
 
-const userId = Number(user.userid);
+      processedUserIds.add(min.userId);
 
-if (processedUserIds.has(userId)) continue;
+    }
 
+  }
 
 
-if (leaderboardRankNum !== undefined) {
 
-const userRoleId = (user as any).ranks?.[0]?.rankId;
+  for (const user of users) {
 
-const userRankNum = userRoleId ? roleIdToRankNum.get(Number(userRoleId)) : undefined;
+    const userId = Number(user.userid);
 
-if (userRankNum === undefined || userRankNum < leaderboardRankNum) {
+    if (processedUserIds.has(userId)) continue;
 
-continue;
 
-}
 
-}
+    if (!isUserEligibleForLeaderboard(user, leaderboardRankNum, roleIdToRankNum)) {
 
+      continue;
 
+    }
 
-topStaff.push({
 
-userId: userId,
 
-username: user.username || "Unknown",
+    topStaff.push({
 
-ms: 0,
+      userId: userId,
 
-picture: getThumbnail(user.userid),
+      username: user.username || "Unknown",
 
-});
+      ms: 0,
 
-}
+      picture: getThumbnail(user.userid),
 
+    });
 
+  }
 
-const bestStaff = topStaff.sort((a, b) => {
 
-if (b.ms !== a.ms) {
 
-return b.ms - a.ms;
+  const bestStaff = topStaff.sort((a, b) => {
 
-}
+    if (b.ms !== a.ms) {
 
-return a.username.localeCompare(b.username);
+      return b.ms - a.ms;
 
-});
+    }
 
+    return a.username.localeCompare(b.username);
 
+  });
 
-return { activeUsers, inactiveUsers, topStaff: bestStaff };
+
+
+  return { activeUsers, inactiveUsers, topStaff: bestStaff };
 
 }
