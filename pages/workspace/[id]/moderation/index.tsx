@@ -8,6 +8,7 @@ import { withPermissionCheckSsr } from "@/utils/permissionsManager";
 import prisma from "@/utils/database";
 import { getConfig } from "@/utils/configEngine";
 import { fetchGroupGames } from "@/utils/roblox";
+import { isProtectedUser } from "@/utils/protectedUsers";
 import moment from "moment";
 import Tooltip from "@/components/tooltip";
 import { useRecoilValue } from "recoil";
@@ -276,6 +277,11 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
   };
 
   const handleCreateCase = async (formData: any) => {
+    if (isProtectedUser(formData?.targetUserId)) {
+      toast.error("This user is protected and cannot be moderated.");
+      return;
+    }
+
     try {
       const response = await axios.post(
         `/api/workspace/${workspaceId}/moderation/cases`,
@@ -286,12 +292,17 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
         setShowCreateModal(false);
         refreshCases(1, searchQuery, filterStatus);
       }
-    } catch (error) {
-      toast.error("Failed to create case");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.error || "Failed to create case");
     }
   };
 
   const handleExecuteBan = async (caseData: ModerationCaseListItem) => {
+    if (isProtectedUser(caseData.targetUserId)) {
+      toast.error("This user is protected and cannot be banned.");
+      return;
+    }
+
     try {
       const response = await axios.post(
         `/api/workspace/${workspaceId}/moderation/bans`,
@@ -309,12 +320,17 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
         toast.success(response.data.data.message);
         refreshCases(currentPage, searchQuery, filterStatus);
       }
-    } catch (error) {
-      toast.error("Failed to execute ban");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.error || "Failed to execute ban");
     }
   };
 
   const handleExecuteKick = async (caseData: ModerationCaseListItem) => {
+    if (isProtectedUser(caseData.targetUserId)) {
+      toast.error("This user is protected and cannot be kicked.");
+      return;
+    }
+
     try {
       const response = await axios.post(
         `/api/workspace/${workspaceId}/moderation/cases/${caseData.id}/execute-kick`,
@@ -323,8 +339,8 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
         toast.success("Kick executed successfully");
         refreshCases(currentPage, searchQuery, filterStatus);
       }
-    } catch (error) {
-      toast.error("Failed to execute kick");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.error || "Failed to execute kick");
     }
   };
 
@@ -992,6 +1008,7 @@ const CreateCaseForm = ({
     userId: string;
     username: string;
   } | null>(null);
+  const [protectedError, setProtectedError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     reason: "",
     description: "",
@@ -1007,6 +1024,7 @@ const CreateCaseForm = ({
     }
 
     setSearching(true);
+    setProtectedError(null);
     try {
       const response = await axios.post("/api/roblox/id", {
         keyword: usernameSearch.trim(),
@@ -1014,8 +1032,19 @@ const CreateCaseForm = ({
 
       if (response.data?.data?.length > 0) {
         const user = response.data.data[0];
+        const foundId = user.id.toString();
+
+        if (isProtectedUser(foundId)) {
+          setUserFound(null);
+          setProtectedError(
+            `${user.name} (ID: ${foundId}) is protected and cannot be moderated.`,
+          );
+          toast.error("This user is protected and cannot be moderated.");
+          return;
+        }
+
         setUserFound({
-          userId: user.id.toString(),
+          userId: foundId,
           username: user.name,
         });
         toast.success(`Found ${user.name}!`);
@@ -1033,8 +1062,8 @@ const CreateCaseForm = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userFound) {
-      toast.error("Please search and select a user first");
+    if (protectedError || !userFound || isProtectedUser(userFound.userId)) {
+      toast.error("This user is protected and cannot be moderated.");
       return;
     }
     if (formData.action === "temp_ban" && !formData.expiresAt) {
@@ -1073,6 +1102,7 @@ const CreateCaseForm = ({
               onChange={(e) => {
                 setUsernameSearch(e.target.value);
                 setUserFound(null);
+                setProtectedError(null);
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -1103,7 +1133,13 @@ const CreateCaseForm = ({
               )}
             </button>
           </div>
-          {userFound && (
+          {protectedError && (
+            <div className="mt-2 flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+              <IconBan size={16} className="flex-shrink-0" />
+              <span>{protectedError}</span>
+            </div>
+          )}
+          {userFound && !protectedError && (
             <div className="mt-2 flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
               <IconCheck size={16} />
               <span>
@@ -1276,7 +1312,7 @@ const CreateCaseForm = ({
       <div className="flex gap-3 mt-6">
         <button
           type="submit"
-          disabled={!userFound}
+          disabled={!userFound || Boolean(protectedError)}
           className="flex-1 bg-primary hover:bg-primary/90 text-white py-2.5 rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Create Case
