@@ -55,6 +55,7 @@ interface ModerationCaseListItem {
   expiresAt?: string;
   revokedAt?: string;
   placeIds?: string[];
+  applyToAlts?: boolean;
   targetUser?: {
     userid: string;
     username?: string;
@@ -314,6 +315,8 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
           expiresAt: caseData.expiresAt,
           isPermanent: caseData.isPermanent,
           caseId: caseData.id,
+          applyToAlts: caseData.applyToAlts ?? true,
+          privateReason: "Ban added via Alveo Staff Management Portal",
         },
       );
       if (response.data.success) {
@@ -406,7 +409,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
   };
 
   return (
-    <div className="p-4 md:p-6">
+    <div className="p-4 md:p-6 min-h-dvh overflow-x-clip">
       <Toaster position="bottom-center" />
       <div className="mb-6">
         <div className="flex items-center justify-between mb-6">
@@ -714,7 +717,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="flex flex-wrap items-center gap-2 mb-3">
                   <span
                     className={`px-2 py-1 rounded-full text-xs font-medium ${
@@ -853,8 +856,8 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
       </div>
 
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 max-w-2xl w-full mx-4 shadow-xl border border-white/10">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl p-4 sm:p-6 max-w-2xl w-full my-auto shadow-xl border border-white/10 max-h-[90dvh] overflow-y-auto">
             <h2 className="text-2xl font-bold text-zinc-900 dark:text-white mb-4">
               Create new case
             </h2>
@@ -869,8 +872,8 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
       )}
 
       {showRevokeModal && caseToRevoke && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 max-w-md w-full mx-4 shadow-xl border border-white/10">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl p-4 sm:p-6 max-w-md w-full my-auto shadow-xl border border-white/10 max-h-[90dvh] overflow-y-auto">
             <h2 className="text-2xl font-bold text-zinc-900 dark:text-white mb-4">
               Revoke action
             </h2>
@@ -919,8 +922,8 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
       )}
 
       {showDeleteCaseModal && caseToDelete && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 max-w-md w-full mx-4 shadow-xl border border-white/10">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl p-4 sm:p-6 max-w-md w-full my-auto shadow-xl border border-white/10 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center gap-3 mb-4">
               <div className="bg-red-100 dark:bg-red-900/30 p-2 rounded-lg">
                 <IconTrash className="text-red-600 dark:text-red-400" size={24} />
@@ -1009,6 +1012,7 @@ const CreateCaseForm = ({
     username: string;
   } | null>(null);
   const [protectedError, setProtectedError] = useState<string | null>(null);
+  const [applyToAlts, setApplyToAlts] = useState(true);
   const [formData, setFormData] = useState({
     reason: "",
     description: "",
@@ -1078,6 +1082,10 @@ const CreateCaseForm = ({
         ? new Date(formData.expiresAt).toISOString()
         : undefined,
       placeIds: selectedGameIds.map(String),
+      applyToAlts: isBanAction(formData.action) ? applyToAlts : undefined,
+      privateReason: isBanAction(formData.action)
+        ? "Ban added via Alveo Staff Management Portal"
+        : undefined,
     });
   };
 
@@ -1226,6 +1234,26 @@ const CreateCaseForm = ({
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
               Select when the temporary ban should expire
             </p>
+          </div>
+        )}
+        {(formData.action === "temp_ban" || formData.action === "perm_ban") && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={applyToAlts}
+                onChange={(e) => setApplyToAlts(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-zinc-500 accent-primary"
+              />
+              <div className="text-sm">
+                <div className="font-medium text-zinc-900 dark:text-white">
+                  Apply ban to all known alt accounts
+                </div>
+                <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Private details: Ban added via Alveo Staff Management Portal
+                </div>
+              </div>
+            </label>
           </div>
         )}
         <div>
