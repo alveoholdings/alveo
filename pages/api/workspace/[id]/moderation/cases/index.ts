@@ -1,6 +1,53 @@
 import { NextApiRequest, NextApiResponse } from "next";
+import axios from "axios";
 import { withPermissionCheck } from "@/utils/permissionsManager";
 import prisma from "@/utils/database";
+import { isProtectedUser } from "@/utils/protectedUsers";
+
+const DEFAULT_PRIVATE_REASON = "Ban added via Alveo Staff Management Portal";
+
+async function applyRobloxBan(params: {
+  universeId: string;
+  userId: string;
+  reason: string;
+  privateReason: string;
+  isPermanent: boolean;
+  expiresAt: Date | null;
+  applyToAlts: boolean;
+}) {
+  const apiKey = process.env.ROBLOX_OPEN_CLOUD_KEY;
+  if (!apiKey) {
+    throw new Error("Missing ROBLOX_OPEN_CLOUD_KEY environment variable");
+  }
+
+  let duration: string | undefined;
+  if (!params.isPermanent && params.expiresAt) {
+    const diffSeconds = Math.max(
+      60,
+      Math.floor((params.expiresAt.getTime() - Date.now()) / 1000),
+    );
+    duration = `${diffSeconds}s`;
+  }
+
+  const url = `https://apis.roblox.com/cloud/v2/universes/${params.universeId}/user-restrictions/${params.userId}?updateMask=gameJoinRestriction`;
+
+  const payload = {
+    gameJoinRestriction: {
+      active: true,
+      displayReason: params.reason.slice(0, 400),
+      privateReason: params.privateReason.slice(0, 1000),
+      excludeAltAccounts: !params.applyToAlts,
+      ...(duration ? { duration } : {}),
+    },
+  };
+
+  await axios.patch(url, payload, {
+    headers: {
+      "x-api-key": apiKey,
+      "Content-Type": "application/json",
+    },
+  });
+}
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id: workspaceId } = req.query;
@@ -40,8 +87,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         ];
       }
 
-      const pageNum = parseInt(page as string);
-      const limitNum = parseInt(limit as string);
+      const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
+      const limitNum = Math.max(1, parseInt(limit as string, 10) || 50);
       const skip = (pageNum - 1) * limitNum;
       const orderBy: any = {};
       orderBy[sortBy as string] = sortOrder as string;
@@ -139,6 +186,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         isPermanent = false,
         expiresAt,
         placeIds,
+        applyToAlts,
+        privateReason,
+        universeId: bodyUniverseId,
       } = req.body;
 
       if (!targetUserId || !reason) {
@@ -164,11 +214,35 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         });
       }
 
-      const finalIsPermanent = action === "perm_ban";
+      let parsedTargetUserId: bigint;
+      try {
+        parsedTargetUserId = BigInt(targetUserId);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          error: "Invalid targetUserId",
+        });
+      }
+
+      if (isProtectedUser(parsedTargetUserId)) {
+        return res.status(403).json({
+          success: false,
+          error: "This user is protected and cannot be moderated.",
+        });
+      }
+
+      const isBan = action === "temp_ban" || action === "perm_ban";
+      const finalIsPermanent = action === "perm_ban" || Boolean(isPermanent);
       const finalExpiresAt =
         action === "temp_ban" && expiresAt ? new Date(expiresAt) : null;
+      const shouldApplyToAlts =
+        typeof applyToAlts === "boolean" ? applyToAlts : true;
+      const finalPrivateReason =
+        typeof privateReason === "string" && privateReason.trim().length > 0
+          ? privateReason.trim()
+          : DEFAULT_PRIVATE_REASON;
+
       const now = new Date();
-      const parsedTargetUserId = BigInt(targetUserId);
       const parsedModeratorId = BigInt(moderatorId);
 
       const parsedPlaceIds: bigint[] = Array.isArray(placeIds)
@@ -182,6 +256,42 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             })
             .filter((id): id is bigint => id !== null)
         : [];
+
+      let robloxSyncStatus: "applied" | "skipped" | "failed" = "skipped";
+      if (isBan) {
+        const universeId = String(
+          bodyUniverseId ?? process.env.ROBLOX_UNIVERSE_ID ?? "",
+        ).trim();
+
+        if (universeId && process.env.ROBLOX_OPEN_CLOUD_KEY) {
+          try {
+            await applyRobloxBan({
+              universeId,
+              userId: parsedTargetUserId.toString(),
+              reason,
+              privateReason: finalPrivateReason,
+              isPermanent: finalIsPermanent,
+              expiresAt: finalExpiresAt,
+              applyToAlts: shouldApplyToAlts,
+            });
+            robloxSyncStatus = "applied";
+          } catch (robloxErr: any) {
+            robloxSyncStatus = "failed";
+            const robloxError =
+              robloxErr?.response?.data?.message ||
+              robloxErr?.message ||
+              "Roblox Open Cloud ban failed";
+            console.error(
+              "Error applying ban on Roblox during case creation:",
+              robloxErr?.response?.data || robloxErr,
+            );
+            return res.status(502).json({
+              success: false,
+              error: `Failed to apply ban on Roblox: ${robloxError}`,
+            });
+          }
+        }
+      }
 
       await prisma.user.upsert({
         where: { userid: parsedTargetUserId },
@@ -230,7 +340,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         },
       });
 
-      if (action === "temp_ban" || action === "perm_ban") {
+      if (isBan) {
         const existingActiveBan = await prisma.playerBan.findFirst({
           where: {
             workspaceGroupId: groupId,
@@ -275,6 +385,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             reason,
             action,
             status: "resolved",
+            ...(isBan
+              ? {
+                  applyToAlts: shouldApplyToAlts,
+                  privateReason: finalPrivateReason,
+                  robloxSyncStatus,
+                }
+              : {}),
           },
         },
       });
@@ -282,6 +399,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(201).json({
         success: true,
         data: moderationCase,
+        ...(isBan ? { robloxSyncStatus } : {}),
       });
     } catch (error) {
       console.error("Error creating moderation case:", error);
