@@ -21,11 +21,7 @@ import {
   IconCheck,
   IconX,
   IconPlus,
-  IconFileText,
-  IconUpload,
   IconSearch,
-  IconFilter,
-  IconEye,
   IconLoader2,
   IconTrash,
   IconChevronDown,
@@ -89,7 +85,7 @@ export const getServerSideProps = withPermissionCheckSsr(
     const userId = req.session?.userid;
     const groupId = BigInt(params?.id as string);
 
-    const moderationConfig = await getConfig('moderation', groupId);
+    const moderationConfig = await getConfig("moderation", groupId);
     if (!moderationConfig?.enabled) {
       return { notFound: true };
     }
@@ -118,7 +114,6 @@ export const getServerSideProps = withPermissionCheckSsr(
     }
 
     try {
-      // Fetch recent cases
       const cases = await prisma.moderationCase.findMany({
         where: {
           workspaceGroupId: groupId,
@@ -151,7 +146,6 @@ export const getServerSideProps = withPermissionCheckSsr(
         skip: 0,
       });
 
-      // Get stats
       const [total, open, resolved, activeBans] = await Promise.all([
         prisma.moderationCase.count({ where: { workspaceGroupId: groupId } }),
         prisma.moderationCase.count({
@@ -205,8 +199,6 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
   const { id: workspaceId } = router.query;
   const workspaceData = useRecoilValue(workspacestate);
   const [cases, setCases] = useState(initialCases);
-  const [selectedCase, setSelectedCase] =
-    useState<ModerationCaseListItem | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showRevokeModal, setShowRevokeModal] = useState(false);
   const [revokeReason, setRevokeReason] = useState("");
@@ -224,6 +216,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
     useState<ModerationCaseListItem | null>(null);
   const [showDeleteCaseModal, setShowDeleteCaseModal] = useState(false);
   const [deletingCase, setDeletingCase] = useState(false);
+
   const canCreateCases =
     workspaceData.yourPermission?.includes("create_moderation_cases") ||
     workspaceData.isAdmin;
@@ -252,7 +245,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
         setTotalPages(response.data.data.pagination.pages);
         setTotalCases(response.data.data.pagination.total);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to refresh cases");
     } finally {
       setLoading(false);
@@ -401,7 +394,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
         setCaseToRevoke(null);
         refreshCases(currentPage, searchQuery, filterStatus);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to revoke case action");
     } finally {
       setRevoking(false);
@@ -471,7 +464,6 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
       </div>
 
       <div className="bg-white dark:bg-zinc-800 border border-white/10 rounded-xl shadow-sm overflow-hidden">
-        {/* Desktop Table View */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full">
             <thead className="bg-zinc-50 dark:bg-zinc-700/50 border-b border-zinc-200 dark:border-zinc-600">
@@ -604,10 +596,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <div className="flex gap-2">
                         {c.action && !c.revokedAt && canRevokePunishments && (
-                          <Tooltip
-                            orientation="top"
-                            tooltipText="Revoke Action"
-                          >
+                          <Tooltip orientation="top" tooltipText="Revoke Action">
                             <button
                               onClick={() => handleOpenRevokeModal(c)}
                               className="text-orange-500 hover:text-orange-600 transition-colors"
@@ -619,10 +608,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
                         {c.status === "open" &&
                           isBanAction(c.action) &&
                           canExecutePunishments && (
-                            <Tooltip
-                              orientation="top"
-                              tooltipText="Execute Ban"
-                            >
+                            <Tooltip orientation="top" tooltipText="Execute Ban">
                               <button
                                 onClick={() => handleExecuteBan(c)}
                                 className="text-red-500 hover:text-red-600 transition-colors"
@@ -635,10 +621,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
                           c.action === "kick" &&
                           !c.revokedAt &&
                           canExecutePunishments && (
-                            <Tooltip
-                              orientation="top"
-                              tooltipText="Execute Kick"
-                            >
+                            <Tooltip orientation="top" tooltipText="Execute Kick">
                               <button
                                 onClick={() => handleExecuteKick(c)}
                                 className="text-orange-500 hover:text-orange-600 transition-colors"
@@ -648,10 +631,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
                             </Tooltip>
                           )}
                         {canDeleteCase && (
-                          <Tooltip
-                            orientation="top"
-                            tooltipText="Delete Case"
-                          >
+                          <Tooltip orientation="top" tooltipText="Delete Case">
                             <button
                               onClick={() => handleOpenDeleteCaseModal(c)}
                               className="text-red-500 hover:text-red-600 transition-colors"
@@ -668,6 +648,7 @@ const ModerationDashboard: pageWithLayout<ModerationDashboardProps> = ({
             </tbody>
           </table>
         </div>
+
         <div className="md:hidden divide-y divide-zinc-200 dark:divide-zinc-700">
           {cases.length === 0 ? (
             <div className="px-4 py-12">
@@ -979,21 +960,6 @@ function getPageNumbers(current: number, total: number): (number | "...")[] {
 const isBanAction = (action?: string) =>
   action === "temp_ban" || action === "perm_ban";
 
-const getActionLabel = (action?: string) => {
-  switch (action) {
-    case "warning":
-      return "Warning";
-    case "kick":
-      return "Kick";
-    case "temp_ban":
-      return "Temporary Ban";
-    case "perm_ban":
-      return "Permanent Ban";
-    default:
-      return "None";
-  }
-};
-
 const CreateCaseForm = ({
   onSubmit,
   onCancel,
@@ -1056,7 +1022,7 @@ const CreateCaseForm = ({
         setUserFound(null);
         toast.error("Roblox user not found");
       }
-    } catch (error) {
+    } catch {
       setUserFound(null);
       toast.error("Failed to search for user");
     } finally {
@@ -1156,6 +1122,7 @@ const CreateCaseForm = ({
             </div>
           )}
         </div>
+
         <div>
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
             Reason
@@ -1174,6 +1141,7 @@ const CreateCaseForm = ({
             placeholder="Brief reason for case"
           />
         </div>
+
         <div>
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
             Description
@@ -1191,6 +1159,7 @@ const CreateCaseForm = ({
             placeholder="Detailed description"
           />
         </div>
+
         <div>
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
             Planned Action
@@ -1216,6 +1185,7 @@ const CreateCaseForm = ({
             <option value="perm_ban">Perm Ban</option>
           </select>
         </div>
+
         {formData.action === "temp_ban" && (
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -1236,26 +1206,21 @@ const CreateCaseForm = ({
             </p>
           </div>
         )}
+
         {(formData.action === "temp_ban" || formData.action === "perm_ban") && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5">
-            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-700/40 px-3.5 py-2.5">
+            <label className="flex items-center gap-2.5 cursor-pointer select-none text-sm font-medium text-zinc-900 dark:text-white">
               <input
                 type="checkbox"
                 checked={applyToAlts}
                 onChange={(e) => setApplyToAlts(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-zinc-500 accent-primary"
+                className="h-4 w-4 rounded border-zinc-500 accent-primary"
               />
-              <div className="text-sm">
-                <div className="font-medium text-zinc-900 dark:text-white">
-                  Apply ban to all known alt accounts
-                </div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Private details: Ban added via Alveo Staff Management Portal
-                </div>
-              </div>
+              <span>Apply ban to all known alt accounts</span>
             </label>
           </div>
         )}
+
         <div>
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
             Affected Places
@@ -1290,7 +1255,7 @@ const CreateCaseForm = ({
                         `${active ? "bg-primary/10 text-primary" : "text-zinc-900 dark:text-white"} cursor-pointer select-none relative py-2.5 pl-10 pr-4 text-sm`
                       }
                     >
-                      {({ selected, active }) => (
+                      {({ selected }) => (
                         <>
                           <span className={`${selected ? "font-medium" : "font-normal"} block truncate`}>
                             {game.name}
@@ -1337,6 +1302,7 @@ const CreateCaseForm = ({
           )}
         </div>
       </div>
+
       <div className="flex gap-3 mt-6">
         <button
           type="submit"
