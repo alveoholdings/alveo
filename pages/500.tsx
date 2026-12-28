@@ -60,7 +60,7 @@ export default function Error() {
                 </motion.button>
 
                 <Link
-                  href="https://feedback.firefli.net/bugs"
+                  href="https://discord.com/invite/H9Vs24XeHa"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-zinc-300 hover:text-white border border-zinc-700"
