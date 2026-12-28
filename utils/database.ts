@@ -3,25 +3,25 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
 declare global {
-    var prisma: PrismaClient;
-    var pgPool: Pool;
+    var prisma: PrismaClient | undefined;
+    var pgPool: Pool | undefined;
 }
 
-const pool = globalThis.pgPool || new Pool({
+const poolMax = Number.parseInt(process.env.DB_POOL_MAX ?? '3', 10);
+
+const pool = globalThis.pgPool ?? new Pool({
     connectionString: process.env.DATABASE_URL,
-    max: parseInt(process.env.DB_POOL_MAX ?? '20'),
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    max: Number.isFinite(poolMax) && poolMax > 0 ? poolMax : 3,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000,
 });
 
-if (process.env.NODE_ENV === 'development') globalThis.pgPool = pool;
+if (!globalThis.pgPool) globalThis.pgPool = pool;
 
 const adapter = new PrismaPg(pool);
-const prisma = globalThis.prisma || new PrismaClient({ adapter });
+const prisma = globalThis.prisma ?? new PrismaClient({ adapter });
 
-if (process.env.NODE_ENV === 'development') globalThis.prisma = prisma
-
-// Middleware to hide passwordhash and tfa configurations from API responses
+if (!globalThis.prisma) globalThis.prisma = prisma;
 
 export type { role, workspace, user, Session, SessionType, schedule, ActivitySession, document, wallPost, inactivityNotice, sessionUser, Quota, Ally, allyVisit, RoleMember };
 export default prisma;
