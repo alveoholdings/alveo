@@ -1,9 +1,37 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/utils/database";
 
-function normalizeQuestions(raw: unknown) {
-  let list: unknown[] = [];
+function parseConfig(config: unknown): Record<string, unknown> {
+  if (!config) return {};
+  if (typeof config === "string") {
+    try {
+      const parsed = JSON.parse(config);
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  if (typeof config === "object") {
+    return config as Record<string, unknown>;
+  }
+  return {};
+}
 
+function extractOptions(type: string, config: unknown): string[] {
+  if (type === "yes_no") {
+    return ["Yes", "No"];
+  }
+
+  const cfg = parseConfig(config);
+  const raw =
+    cfg.options ??
+    cfg.choices ??
+    cfg.items ??
+    cfg.answers ??
+    cfg.values ??
+    [];
+
+  let list: unknown[] = [];
   if (Array.isArray(raw)) {
     list = raw;
   } else if (typeof raw === "string") {
@@ -11,53 +39,20 @@ function normalizeQuestions(raw: unknown) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) list = parsed;
     } catch {
-      list = [];
+      list = raw.split(",").map((s) => s.trim()).filter(Boolean);
     }
-  } else if (raw && typeof raw === "object") {
-    const obj = raw as Record<string, unknown>;
-    if (Array.isArray(obj.items)) list = obj.items;
-    else if (Array.isArray(obj.questions)) list = obj.questions;
   }
 
-  return list.map((item, idx) => {
-    const q = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
-
-    const questionText =
-      (typeof q.question === "string" && q.question) ||
-      (typeof q.text === "string" && q.text) ||
-      (typeof q.prompt === "string" && q.prompt) ||
-      (typeof q.title === "string" && q.title) ||
-      (typeof q.label === "string" && q.label) ||
-      "";
-
-    let rawOptions = q.options ?? q.choices ?? q.answers ?? [];
-    if (typeof rawOptions === "string") {
-      try {
-        rawOptions = JSON.parse(rawOptions);
-      } catch {
-        rawOptions = [];
+  return list
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        const o = item as Record<string, unknown>;
+        return String(o.label ?? o.text ?? o.value ?? o.title ?? o.option ?? "").trim();
       }
-    }
-
-    const options = Array.isArray(rawOptions)
-      ? rawOptions
-          .map((opt) => {
-            if (typeof opt === "string") return opt;
-            if (opt && typeof opt === "object") {
-              const o = opt as Record<string, unknown>;
-              return String(o.label ?? o.text ?? o.value ?? o.option ?? "");
-            }
-            return "";
-          })
-          .filter(Boolean)
-      : [];
-
-    return {
-      id: String(q.id ?? idx + 1),
-      question: questionText,
-      options,
-    };
-  });
+      return "";
+    })
+    .filter((s) => s.length > 0);
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -76,24 +71,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    const form = await prisma.applicationForm.findUnique({
-      where: { id: formId },
+    const rows = await prisma.applicationQuestion.findMany({
+      where: { formId },
+      orderBy: { order: "asc" },
       select: {
         id: true,
-        questions: true,
+        title: true,
+        type: true,
+        config: true,
+        order: true,
       },
     });
 
-    if (!form) {
-      return res.status(404).json({ error: "Form not found" });
-    }
-
-    const normalized = normalizeQuestions(form.questions);
+    const questions = rows.map((row) => ({
+      id: row.id,
+      question: row.title,
+      type: row.type,
+      order: row.order,
+      options: extractOptions(row.type, row.config),
+    }));
 
     return res.status(200).json({
       success: true,
-      formId: form.id,
-      questions: normalized,
+      formId,
+      questions,
     });
   } catch (err) {
     console.error("Error fetching Roblox questions:", err);
