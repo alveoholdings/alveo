@@ -17,12 +17,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    // UWAGA: dopasuj nazwę modelu (np. applicationForm) i pola (questions) do swojego schema.prisma
     const form = await prisma.applicationForm.findUnique({
       where: { id: formId },
       select: {
         id: true,
-        title: true,
         questions: true,
       },
     });
@@ -34,8 +32,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).json({
       success: true,
       formId: form.id,
-      title: form.title,
-      questions: form.questions, // tablica pytań z bazy
+      questions: form.questions,
     });
   } catch (err) {
     console.error("Error fetching Roblox questions:", err);
